@@ -1279,6 +1279,13 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      attribute_usage: {
+        Args: never
+        Returns: {
+          attribute_id: string
+          products: number
+        }[]
+      }
       dashboard_metrics: { Args: never; Returns: Json }
       is_platform_admin: { Args: never; Returns: boolean }
       touch_last_access: { Args: never; Returns: undefined }
@@ -1296,6 +1303,7 @@ export type Database = {
         | "select"
         | "multiselect"
         | "url"
+        | "image"
       billing_interval: "month" | "year"
       channel_status: "connected" | "pending" | "error" | "disabled"
       channel_type:
@@ -1478,6 +1486,7 @@ export const Constants = {
         "select",
         "multiselect",
         "url",
+        "image",
       ],
       billing_interval: ["month", "year"],
       channel_status: ["connected", "pending", "error", "disabled"],
