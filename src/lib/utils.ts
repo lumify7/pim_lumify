@@ -18,6 +18,7 @@ export function authErrorMessage(message: string | undefined) {
   if (m.includes('email not confirmed')) return 'Debes confirmar tu correo antes de iniciar sesión.';
   if (m.includes('user already registered')) return 'Ya existe una cuenta con este correo.';
   if (m.includes('password should be at least')) return 'La contraseña debe tener al menos 8 caracteres.';
+  if (m.includes('email rate limit')) return 'Se ha alcanzado el límite de envío de correos. Inténtalo más tarde o contacta con soporte.';
   if (m.includes('rate limit') || m.includes('too many')) return 'Demasiados intentos. Espera unos minutos.';
   if (m.includes('invalid email') || (m.includes('email address') && m.includes('invalid'))) return 'El correo electrónico no es válido.';
   if (m.includes('signups not allowed')) return 'El registro de nuevas cuentas está desactivado.';
