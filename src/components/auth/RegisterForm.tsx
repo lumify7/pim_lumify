@@ -39,6 +39,7 @@ export function RegisterForm() {
       return;
     }
     if (data.session) {
+      await supabase.rpc('touch_last_access');
       router.replace('/dashboard');
       router.refresh();
     } else {
