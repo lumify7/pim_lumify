@@ -44,6 +44,7 @@ Las migraciones están en `supabase/migrations/` y se aplican en orden:
 | `…0007_dashboard_metrics.sql` | Métricas del dashboard |
 | `…0008_attributes_module.sql` | Tipo image, protección de atributos de compliance, uso por atributo |
 | `…0009_categories_module.sql` | Mover ramas entre árboles, conteo de productos por categoría |
+| `…0010_products_module.sql` | Score de calidad, historial, bloqueo de publicación, listado y resumen de compliance |
 
 Para aplicarlas con la CLI de Supabase:
 
@@ -121,7 +122,7 @@ npx supabase gen types typescript --project-id TU_PROJECT_REF > src/lib/types/da
 | 2 | Dashboard con métricas reales | ✅ |
 | 3 | Atributos | ✅ |
 | 4 | Categorías | ✅ |
-| 5 | Productos + compliance | Pendiente (motor de compliance ya activo en BD) |
+| 5 | Productos + compliance | ✅ |
 | 6 | Import / Export CSV | Pendiente |
 | 7 | DAM | Pendiente (bucket y políticas ya creados) |
 | 8 | Canales | Pendiente |

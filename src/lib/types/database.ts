@@ -947,6 +947,57 @@ export type Database = {
           },
         ]
       }
+      product_history: {
+        Row: {
+          created_at: string
+          field: string
+          id: number
+          locale: string
+          new_value: string | null
+          old_value: string | null
+          organization_id: string
+          product_id: string
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          field: string
+          id?: never
+          locale?: string
+          new_value?: string | null
+          old_value?: string | null
+          organization_id: string
+          product_id: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          field?: string
+          id?: never
+          locale?: string
+          new_value?: string | null
+          old_value?: string | null
+          organization_id?: string
+          product_id?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_history_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_history_product_id_organization_id_fkey"
+            columns: ["product_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id", "organization_id"]
+          },
+        ]
+      }
       products: {
         Row: {
           category_id: string | null
@@ -956,6 +1007,7 @@ export type Database = {
           id: string
           name: string
           organization_id: string
+          quality_score: number
           sku: string
           status: Database["public"]["Enums"]["product_status"]
           updated_at: string
@@ -968,6 +1020,7 @@ export type Database = {
           id?: string
           name: string
           organization_id: string
+          quality_score?: number
           sku: string
           status?: Database["public"]["Enums"]["product_status"]
           updated_at?: string
@@ -980,6 +1033,7 @@ export type Database = {
           id?: string
           name?: string
           organization_id?: string
+          quality_score?: number
           sku?: string
           status?: Database["public"]["Enums"]["product_status"]
           updated_at?: string
@@ -1293,8 +1347,29 @@ export type Database = {
           products: number
         }[]
       }
+      compliance_overview: { Args: never; Returns: Json }
       dashboard_metrics: { Args: never; Returns: Json }
       is_platform_admin: { Args: never; Returns: boolean }
+      product_list: {
+        Args: { p_locale?: string }
+        Returns: {
+          category_id: string
+          category_name: string
+          channel_ids: string[]
+          completeness: number
+          compliance: number
+          filter_values: Json
+          id: string
+          locales: string[]
+          name: string
+          publishable: boolean
+          quality: number
+          short_description: string
+          sku: string
+          status: Database["public"]["Enums"]["product_status"]
+          updated_at: string
+        }[]
+      }
       touch_last_access: { Args: never; Returns: undefined }
     }
     Enums: {
