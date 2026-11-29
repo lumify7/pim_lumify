@@ -1,2 +1,128 @@
-# pim_lumify
-A PIM and DAM as a solution for PYMES
+# Lumify PIM
+
+PIM + DAM multi-cliente para pymes. Next.js (App Router) + Supabase (Postgres, Auth, Storage, RLS).
+
+`lumify-dashboard.html` es la maqueta original y la referencia visual exacta de la aplicación.
+
+## Requisitos
+
+- Node.js 20 o superior
+- Una cuenta de Supabase con un proyecto creado
+- (Despliegue) Una cuenta de Vercel
+
+## Instalación local
+
+```bash
+npm install
+cp .env.example .env.local   # y rellena los valores
+npm run dev                   # http://localhost:3000
+```
+
+### Variables de entorno
+
+| Variable | Dónde se obtiene | Uso |
+|---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase → Project Settings → API | Navegador y servidor |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase → Project Settings → API keys → *publishable* | Navegador y servidor |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase → Project Settings → API keys → *secret* | **Solo servidor** (invitaciones, pagos, superadmin). Nunca la subas a GitHub. |
+| `NEXT_PUBLIC_SITE_URL` | Tu dominio (`http://localhost:3000` en local) | Enlaces de los correos |
+
+`.env.local` está en `.gitignore`.
+
+## Base de datos (Supabase)
+
+Las migraciones están en `supabase/migrations/` y se aplican en orden:
+
+| Migración | Contenido |
+|---|---|
+| `…0001_schema.sql` | Tablas, enums e índices |
+| `…0002_functions.sql` | Seguridad, alta de usuarios, completitud, motor de compliance, actividad |
+| `…0003_rls.sql` | Row Level Security multi-cliente |
+| `…0004_storage.sql` | Bucket privado `assets` para el DAM |
+| `…0005_system_config.sql` | Roles de sistema, regulaciones UE y plan de prueba |
+| `…0006_hardening.sql` | Endurecimiento de permisos |
+
+Para aplicarlas con la CLI de Supabase:
+
+```bash
+npx supabase link --project-ref TU_PROJECT_REF
+npx supabase db push
+```
+
+### Cómo funciona el aislamiento entre clientes
+
+- Cada empresa cliente es una fila de `organizations`. Todas las tablas de datos llevan `organization_id`.
+- Las políticas RLS solo dejan leer los datos de la organización del usuario, y escribir si su rol tiene permiso `write` en el módulo.
+- Las claves foráneas compuestas `(id, organization_id)` impiden enlazar registros de otra organización.
+- El **superadmin** (tabla `platform_admins`) puede ver y gestionar todas las organizaciones. Sus accesos se registran en `admin_audit_log`.
+
+### Alta de usuarios
+
+- **Registro público** (`/registro`): crea una organización nueva, el usuario queda como `PIM_MANAGER` y se le asigna el plan por defecto en periodo de prueba. Se crean automáticamente los grupos de atributos y los atributos regulatorios que usa el motor de compliance.
+- **Invitación**: si existe una invitación pendiente para ese email, el usuario se une a esa organización con el rol invitado.
+
+### Hacerte superadmin (owner de la plataforma)
+
+Regístrate en la aplicación con tu email y, después, ejecuta en **Supabase → SQL Editor**:
+
+```sql
+insert into public.platform_admins (user_id)
+select id from auth.users where email = 'TU_EMAIL';
+```
+
+No se puede asignar desde la aplicación.
+
+### Compliance automático
+
+Cada cambio en un producto o en sus atributos recalcula:
+
+- **Completitud**: porcentaje de atributos obligatorios activos con valor.
+- **Compliance**: puntuación por regulación (DPP/ESPR, Reg. 1007/2011, Directiva Omnibus, EAA 2025, Green Claims, AI Act) e incidencias en `product_compliance`.
+
+Un producto con incidencias bloqueantes no se puede publicar en ningún canal.
+
+### Correo electrónico
+
+El servidor de correo por defecto de Supabase tiene límites muy bajos. Para producción configura un SMTP propio en **Supabase → Authentication → Emails → SMTP Settings** y añade tu dominio en **Authentication → URL Configuration** (Site URL y Redirect URLs: `https://tu-dominio/auth/callback`).
+
+## Despliegue en Vercel
+
+1. Importa el repositorio en Vercel (framework: Next.js; no hace falta cambiar comandos).
+2. Añade las variables de entorno de la tabla anterior en **Settings → Environment Variables**.
+3. En Supabase → Authentication → URL Configuration, añade la URL de Vercel como Site URL y `https://TU-APP.vercel.app/auth/callback` en Redirect URLs.
+4. Despliega.
+
+## Estructura
+
+```
+src/app/(auth)/     login, registro, recuperar y restablecer contraseña
+src/app/(app)/      área privada (sidebar + topbar)
+src/app/auth/       callback de correos y cierre de sesión
+src/components/     componentes React (layout, auth, ui)
+src/hooks/          useCurrentUser, usePermissions…
+src/lib/            clientes Supabase, tipos generados, permisos, módulos
+supabase/           migraciones SQL
+```
+
+Tipos de la base de datos (regenerar tras cambiar el esquema):
+
+```bash
+npx supabase gen types typescript --project-id TU_PROJECT_REF > src/lib/types/database.ts
+```
+
+## Estado de los módulos
+
+| # | Módulo | Estado |
+|---|---|---|
+| 1 | Login y autenticación | ✅ |
+| 2 | Dashboard con métricas reales | Pendiente |
+| 3 | Atributos | Pendiente |
+| 4 | Categorías | Pendiente |
+| 5 | Productos + compliance | Pendiente (motor de compliance ya activo en BD) |
+| 6 | Import / Export CSV | Pendiente |
+| 7 | DAM | Pendiente (bucket y políticas ya creados) |
+| 8 | Canales | Pendiente |
+| 9 | Workflows | Pendiente |
+| 10 | Usuarios y roles | Pendiente |
+| — | Panel de superadmin (empresas, planes, pagos) | Pendiente |
+| — | Mapping, GDSN | Próximamente |

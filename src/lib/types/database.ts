@@ -1,0 +1,1530 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "14.5"
+  }
+  public: {
+    Tables: {
+      activity_log: {
+        Row: {
+          action: string
+          created_at: string
+          entity_id: string | null
+          id: number
+          message: string
+          module: string
+          organization_id: string
+          user_id: string | null
+        }
+        Insert: {
+          action: string
+          created_at?: string
+          entity_id?: string | null
+          id?: never
+          message: string
+          module: string
+          organization_id: string
+          user_id?: string | null
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          entity_id?: string | null
+          id?: never
+          message?: string
+          module?: string
+          organization_id?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "activity_log_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      admin_audit_log: {
+        Row: {
+          action: string
+          admin_id: string | null
+          created_at: string
+          details: Json
+          id: number
+          organization_id: string | null
+        }
+        Insert: {
+          action: string
+          admin_id?: string | null
+          created_at?: string
+          details?: Json
+          id?: never
+          organization_id?: string | null
+        }
+        Update: {
+          action?: string
+          admin_id?: string | null
+          created_at?: string
+          details?: Json
+          id?: never
+          organization_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "admin_audit_log_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      assets: {
+        Row: {
+          alt_text: string | null
+          created_at: string
+          file_name: string
+          file_path: string
+          file_type: Database["public"]["Enums"]["asset_type"]
+          id: string
+          is_main: boolean
+          metadata: Json
+          mime_type: string | null
+          organization_id: string
+          product_id: string | null
+          size_bytes: number | null
+          sort_order: number
+          uploaded_by: string | null
+        }
+        Insert: {
+          alt_text?: string | null
+          created_at?: string
+          file_name: string
+          file_path: string
+          file_type: Database["public"]["Enums"]["asset_type"]
+          id?: string
+          is_main?: boolean
+          metadata?: Json
+          mime_type?: string | null
+          organization_id: string
+          product_id?: string | null
+          size_bytes?: number | null
+          sort_order?: number
+          uploaded_by?: string | null
+        }
+        Update: {
+          alt_text?: string | null
+          created_at?: string
+          file_name?: string
+          file_path?: string
+          file_type?: Database["public"]["Enums"]["asset_type"]
+          id?: string
+          is_main?: boolean
+          metadata?: Json
+          mime_type?: string | null
+          organization_id?: string
+          product_id?: string | null
+          size_bytes?: number | null
+          sort_order?: number
+          uploaded_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "assets_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "assets_product_id_organization_id_fkey"
+            columns: ["product_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id", "organization_id"]
+          },
+        ]
+      }
+      attribute_channels: {
+        Row: {
+          attribute_id: string
+          channel_id: string
+          organization_id: string
+        }
+        Insert: {
+          attribute_id: string
+          channel_id: string
+          organization_id: string
+        }
+        Update: {
+          attribute_id?: string
+          channel_id?: string
+          organization_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attribute_channels_attribute_id_organization_id_fkey"
+            columns: ["attribute_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "attributes"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "attribute_channels_channel_id_organization_id_fkey"
+            columns: ["channel_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "channels"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "attribute_channels_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      attribute_groups: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          organization_id: string
+          sort_order: number
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          organization_id: string
+          sort_order?: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          organization_id?: string
+          sort_order?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attribute_groups_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      attributes: {
+        Row: {
+          all_channels: boolean
+          code: string
+          created_at: string
+          description: string | null
+          group_id: string | null
+          id: string
+          is_exportable: boolean
+          is_filterable: boolean
+          is_localizable: boolean
+          is_pdp_visible: boolean
+          is_required: boolean
+          level: Database["public"]["Enums"]["attribute_level"]
+          name: string
+          options: Json
+          organization_id: string
+          regulation: string | null
+          sort_order: number
+          status: Database["public"]["Enums"]["lifecycle_status"]
+          type: Database["public"]["Enums"]["attribute_type"]
+          updated_at: string
+        }
+        Insert: {
+          all_channels?: boolean
+          code: string
+          created_at?: string
+          description?: string | null
+          group_id?: string | null
+          id?: string
+          is_exportable?: boolean
+          is_filterable?: boolean
+          is_localizable?: boolean
+          is_pdp_visible?: boolean
+          is_required?: boolean
+          level?: Database["public"]["Enums"]["attribute_level"]
+          name: string
+          options?: Json
+          organization_id: string
+          regulation?: string | null
+          sort_order?: number
+          status?: Database["public"]["Enums"]["lifecycle_status"]
+          type?: Database["public"]["Enums"]["attribute_type"]
+          updated_at?: string
+        }
+        Update: {
+          all_channels?: boolean
+          code?: string
+          created_at?: string
+          description?: string | null
+          group_id?: string | null
+          id?: string
+          is_exportable?: boolean
+          is_filterable?: boolean
+          is_localizable?: boolean
+          is_pdp_visible?: boolean
+          is_required?: boolean
+          level?: Database["public"]["Enums"]["attribute_level"]
+          name?: string
+          options?: Json
+          organization_id?: string
+          regulation?: string | null
+          sort_order?: number
+          status?: Database["public"]["Enums"]["lifecycle_status"]
+          type?: Database["public"]["Enums"]["attribute_type"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attributes_group_id_organization_id_fkey"
+            columns: ["group_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "attribute_groups"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "attributes_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      categories: {
+        Row: {
+          code: string
+          created_at: string
+          description: string | null
+          id: string
+          level: number
+          name: string
+          organization_id: string
+          parent_id: string | null
+          sort_order: number
+          status: Database["public"]["Enums"]["lifecycle_status"]
+          tree_id: string
+          updated_at: string
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          level?: number
+          name: string
+          organization_id: string
+          parent_id?: string | null
+          sort_order?: number
+          status?: Database["public"]["Enums"]["lifecycle_status"]
+          tree_id: string
+          updated_at?: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          level?: number
+          name?: string
+          organization_id?: string
+          parent_id?: string | null
+          sort_order?: number
+          status?: Database["public"]["Enums"]["lifecycle_status"]
+          tree_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "categories_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "categories_parent_id_organization_id_fkey"
+            columns: ["parent_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "categories_tree_id_organization_id_fkey"
+            columns: ["tree_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "category_trees"
+            referencedColumns: ["id", "organization_id"]
+          },
+        ]
+      }
+      category_trees: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          organization_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          organization_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          organization_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "category_trees_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      channels: {
+        Row: {
+          connector: string | null
+          created_at: string
+          endpoint_url: string | null
+          id: string
+          last_sync_at: string | null
+          locales: string[]
+          name: string
+          organization_id: string
+          status: Database["public"]["Enums"]["channel_status"]
+          type: Database["public"]["Enums"]["channel_type"]
+          updated_at: string
+        }
+        Insert: {
+          connector?: string | null
+          created_at?: string
+          endpoint_url?: string | null
+          id?: string
+          last_sync_at?: string | null
+          locales?: string[]
+          name: string
+          organization_id: string
+          status?: Database["public"]["Enums"]["channel_status"]
+          type?: Database["public"]["Enums"]["channel_type"]
+          updated_at?: string
+        }
+        Update: {
+          connector?: string | null
+          created_at?: string
+          endpoint_url?: string | null
+          id?: string
+          last_sync_at?: string | null
+          locales?: string[]
+          name?: string
+          organization_id?: string
+          status?: Database["public"]["Enums"]["channel_status"]
+          type?: Database["public"]["Enums"]["channel_type"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "channels_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      compliance_regulations: {
+        Row: {
+          banned_terms: string[]
+          check_type: Database["public"]["Enums"]["compliance_check"]
+          code: string
+          color: string | null
+          created_at: string
+          deadline_label: string | null
+          description: string | null
+          icon: string | null
+          id: string
+          is_active: boolean
+          name: string
+          organization_id: string | null
+          recommended_attributes: string[]
+          required_attributes: string[]
+          sort_order: number
+        }
+        Insert: {
+          banned_terms?: string[]
+          check_type?: Database["public"]["Enums"]["compliance_check"]
+          code: string
+          color?: string | null
+          created_at?: string
+          deadline_label?: string | null
+          description?: string | null
+          icon?: string | null
+          id?: string
+          is_active?: boolean
+          name: string
+          organization_id?: string | null
+          recommended_attributes?: string[]
+          required_attributes?: string[]
+          sort_order?: number
+        }
+        Update: {
+          banned_terms?: string[]
+          check_type?: Database["public"]["Enums"]["compliance_check"]
+          code?: string
+          color?: string | null
+          created_at?: string
+          deadline_label?: string | null
+          description?: string | null
+          icon?: string | null
+          id?: string
+          is_active?: boolean
+          name?: string
+          organization_id?: string | null
+          recommended_attributes?: string[]
+          required_attributes?: string[]
+          sort_order?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "compliance_regulations_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      import_export_logs: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          entity: string
+          errors: Json
+          file_name: string | null
+          id: string
+          organization_id: string
+          rows_error: number
+          rows_ok: number
+          rows_processed: number
+          status: Database["public"]["Enums"]["io_status"]
+          type: Database["public"]["Enums"]["io_type"]
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          entity?: string
+          errors?: Json
+          file_name?: string | null
+          id?: string
+          organization_id: string
+          rows_error?: number
+          rows_ok?: number
+          rows_processed?: number
+          status?: Database["public"]["Enums"]["io_status"]
+          type: Database["public"]["Enums"]["io_type"]
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          entity?: string
+          errors?: Json
+          file_name?: string | null
+          id?: string
+          organization_id?: string
+          rows_error?: number
+          rows_ok?: number
+          rows_processed?: number
+          status?: Database["public"]["Enums"]["io_status"]
+          type?: Database["public"]["Enums"]["io_type"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "import_export_logs_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      invitations: {
+        Row: {
+          created_at: string
+          email: string
+          expires_at: string
+          full_name: string | null
+          id: string
+          invited_by: string | null
+          organization_id: string
+          role_id: string
+          status: Database["public"]["Enums"]["invitation_status"]
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          expires_at?: string
+          full_name?: string | null
+          id?: string
+          invited_by?: string | null
+          organization_id: string
+          role_id: string
+          status?: Database["public"]["Enums"]["invitation_status"]
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          expires_at?: string
+          full_name?: string | null
+          id?: string
+          invited_by?: string | null
+          organization_id?: string
+          role_id?: string
+          status?: Database["public"]["Enums"]["invitation_status"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invitations_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invitations_role_id_fkey"
+            columns: ["role_id"]
+            isOneToOne: false
+            referencedRelation: "roles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      invoices: {
+        Row: {
+          amount_cents: number
+          created_at: string
+          currency: string
+          due_at: string | null
+          hosted_invoice_url: string | null
+          id: string
+          issued_at: string | null
+          number: string | null
+          organization_id: string
+          paid_at: string | null
+          pdf_url: string | null
+          status: Database["public"]["Enums"]["invoice_status"]
+          stripe_invoice_id: string | null
+          subscription_id: string | null
+        }
+        Insert: {
+          amount_cents?: number
+          created_at?: string
+          currency?: string
+          due_at?: string | null
+          hosted_invoice_url?: string | null
+          id?: string
+          issued_at?: string | null
+          number?: string | null
+          organization_id: string
+          paid_at?: string | null
+          pdf_url?: string | null
+          status?: Database["public"]["Enums"]["invoice_status"]
+          stripe_invoice_id?: string | null
+          subscription_id?: string | null
+        }
+        Update: {
+          amount_cents?: number
+          created_at?: string
+          currency?: string
+          due_at?: string | null
+          hosted_invoice_url?: string | null
+          id?: string
+          issued_at?: string | null
+          number?: string | null
+          organization_id?: string
+          paid_at?: string | null
+          pdf_url?: string | null
+          status?: Database["public"]["Enums"]["invoice_status"]
+          stripe_invoice_id?: string | null
+          subscription_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoices_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoices_subscription_id_fkey"
+            columns: ["subscription_id"]
+            isOneToOne: false
+            referencedRelation: "subscriptions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      organizations: {
+        Row: {
+          created_at: string
+          id: string
+          locales: string[]
+          name: string
+          settings: Json
+          slug: string
+          status: Database["public"]["Enums"]["org_status"]
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          locales?: string[]
+          name: string
+          settings?: Json
+          slug: string
+          status?: Database["public"]["Enums"]["org_status"]
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          locales?: string[]
+          name?: string
+          settings?: Json
+          slug?: string
+          status?: Database["public"]["Enums"]["org_status"]
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      plans: {
+        Row: {
+          code: string
+          created_at: string
+          currency: string
+          description: string | null
+          features: Json
+          id: string
+          interval: Database["public"]["Enums"]["billing_interval"]
+          is_active: boolean
+          is_default: boolean
+          max_products: number | null
+          max_storage_mb: number | null
+          max_users: number | null
+          name: string
+          price_cents: number
+          sort_order: number
+          stripe_price_id: string | null
+          trial_days: number
+          updated_at: string
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          currency?: string
+          description?: string | null
+          features?: Json
+          id?: string
+          interval?: Database["public"]["Enums"]["billing_interval"]
+          is_active?: boolean
+          is_default?: boolean
+          max_products?: number | null
+          max_storage_mb?: number | null
+          max_users?: number | null
+          name: string
+          price_cents?: number
+          sort_order?: number
+          stripe_price_id?: string | null
+          trial_days?: number
+          updated_at?: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          currency?: string
+          description?: string | null
+          features?: Json
+          id?: string
+          interval?: Database["public"]["Enums"]["billing_interval"]
+          is_active?: boolean
+          is_default?: boolean
+          max_products?: number | null
+          max_storage_mb?: number | null
+          max_users?: number | null
+          name?: string
+          price_cents?: number
+          sort_order?: number
+          stripe_price_id?: string | null
+          trial_days?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      platform_admins: {
+        Row: {
+          created_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      product_attributes: {
+        Row: {
+          attribute_id: string
+          locale: string
+          organization_id: string
+          product_id: string
+          updated_at: string
+          updated_by: string | null
+          value: Json | null
+        }
+        Insert: {
+          attribute_id: string
+          locale?: string
+          organization_id: string
+          product_id: string
+          updated_at?: string
+          updated_by?: string | null
+          value?: Json | null
+        }
+        Update: {
+          attribute_id?: string
+          locale?: string
+          organization_id?: string
+          product_id?: string
+          updated_at?: string
+          updated_by?: string | null
+          value?: Json | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_attributes_attribute_id_organization_id_fkey"
+            columns: ["attribute_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "attributes"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "product_attributes_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_attributes_product_id_organization_id_fkey"
+            columns: ["product_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id", "organization_id"]
+          },
+        ]
+      }
+      product_channel_publish: {
+        Row: {
+          channel_id: string
+          error_message: string | null
+          organization_id: string
+          product_id: string
+          published_at: string | null
+          status: Database["public"]["Enums"]["publish_status"]
+          updated_at: string
+        }
+        Insert: {
+          channel_id: string
+          error_message?: string | null
+          organization_id: string
+          product_id: string
+          published_at?: string | null
+          status?: Database["public"]["Enums"]["publish_status"]
+          updated_at?: string
+        }
+        Update: {
+          channel_id?: string
+          error_message?: string | null
+          organization_id?: string
+          product_id?: string
+          published_at?: string | null
+          status?: Database["public"]["Enums"]["publish_status"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_channel_publish_channel_id_organization_id_fkey"
+            columns: ["channel_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "channels"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "product_channel_publish_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_channel_publish_product_id_organization_id_fkey"
+            columns: ["product_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id", "organization_id"]
+          },
+        ]
+      }
+      product_compliance: {
+        Row: {
+          evaluated_at: string
+          is_publishable: boolean
+          issues: Json
+          organization_id: string
+          product_id: string
+          score: number
+        }
+        Insert: {
+          evaluated_at?: string
+          is_publishable?: boolean
+          issues?: Json
+          organization_id: string
+          product_id: string
+          score?: number
+        }
+        Update: {
+          evaluated_at?: string
+          is_publishable?: boolean
+          issues?: Json
+          organization_id?: string
+          product_id?: string
+          score?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_compliance_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_compliance_product_id_organization_id_fkey"
+            columns: ["product_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id", "organization_id"]
+          },
+        ]
+      }
+      products: {
+        Row: {
+          category_id: string | null
+          completeness_score: number
+          created_at: string
+          created_by: string | null
+          id: string
+          name: string
+          organization_id: string
+          sku: string
+          status: Database["public"]["Enums"]["product_status"]
+          updated_at: string
+        }
+        Insert: {
+          category_id?: string | null
+          completeness_score?: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name: string
+          organization_id: string
+          sku: string
+          status?: Database["public"]["Enums"]["product_status"]
+          updated_at?: string
+        }
+        Update: {
+          category_id?: string | null
+          completeness_score?: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name?: string
+          organization_id?: string
+          sku?: string
+          status?: Database["public"]["Enums"]["product_status"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "products_category_id_organization_id_fkey"
+            columns: ["category_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "products_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      roles: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: string
+          is_system: boolean
+          name: string
+          organization_id: string | null
+          permissions: Json
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_system?: boolean
+          name: string
+          organization_id?: string | null
+          permissions?: Json
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_system?: boolean
+          name?: string
+          organization_id?: string | null
+          permissions?: Json
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "roles_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      subscriptions: {
+        Row: {
+          cancel_at_period_end: boolean
+          created_at: string
+          current_period_end: string | null
+          current_period_start: string | null
+          id: string
+          notes: string | null
+          organization_id: string
+          plan_id: string
+          status: Database["public"]["Enums"]["subscription_status"]
+          stripe_customer_id: string | null
+          stripe_subscription_id: string | null
+          trial_ends_at: string | null
+          updated_at: string
+        }
+        Insert: {
+          cancel_at_period_end?: boolean
+          created_at?: string
+          current_period_end?: string | null
+          current_period_start?: string | null
+          id?: string
+          notes?: string | null
+          organization_id: string
+          plan_id: string
+          status?: Database["public"]["Enums"]["subscription_status"]
+          stripe_customer_id?: string | null
+          stripe_subscription_id?: string | null
+          trial_ends_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          cancel_at_period_end?: boolean
+          created_at?: string
+          current_period_end?: string | null
+          current_period_start?: string | null
+          id?: string
+          notes?: string | null
+          organization_id?: string
+          plan_id?: string
+          status?: Database["public"]["Enums"]["subscription_status"]
+          stripe_customer_id?: string | null
+          stripe_subscription_id?: string | null
+          trial_ends_at?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subscriptions_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: true
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subscriptions_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      users: {
+        Row: {
+          created_at: string
+          email: string
+          full_name: string | null
+          id: string
+          last_access_at: string | null
+          locales: string[]
+          organization_id: string
+          role_id: string
+          status: Database["public"]["Enums"]["user_status"]
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          full_name?: string | null
+          id: string
+          last_access_at?: string | null
+          locales?: string[]
+          organization_id: string
+          role_id: string
+          status?: Database["public"]["Enums"]["user_status"]
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          full_name?: string | null
+          id?: string
+          last_access_at?: string | null
+          locales?: string[]
+          organization_id?: string
+          role_id?: string
+          status?: Database["public"]["Enums"]["user_status"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "users_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "users_role_id_fkey"
+            columns: ["role_id"]
+            isOneToOne: false
+            referencedRelation: "roles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      workflow_events: {
+        Row: {
+          action: Database["public"]["Enums"]["workflow_action"]
+          comment: string | null
+          created_at: string
+          id: string
+          organization_id: string
+          user_id: string | null
+          workflow_id: string
+        }
+        Insert: {
+          action: Database["public"]["Enums"]["workflow_action"]
+          comment?: string | null
+          created_at?: string
+          id?: string
+          organization_id: string
+          user_id?: string | null
+          workflow_id: string
+        }
+        Update: {
+          action?: Database["public"]["Enums"]["workflow_action"]
+          comment?: string | null
+          created_at?: string
+          id?: string
+          organization_id?: string
+          user_id?: string | null
+          workflow_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workflow_events_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "workflow_events_workflow_id_organization_id_fkey"
+            columns: ["workflow_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "workflows"
+            referencedColumns: ["id", "organization_id"]
+          },
+        ]
+      }
+      workflows: {
+        Row: {
+          assigned_to: string | null
+          created_at: string
+          created_by: string | null
+          current_stage: string | null
+          description: string | null
+          due_date: string | null
+          id: string
+          name: string
+          organization_id: string
+          priority: Database["public"]["Enums"]["workflow_priority"]
+          product_id: string | null
+          status: Database["public"]["Enums"]["workflow_status"]
+          updated_at: string
+        }
+        Insert: {
+          assigned_to?: string | null
+          created_at?: string
+          created_by?: string | null
+          current_stage?: string | null
+          description?: string | null
+          due_date?: string | null
+          id?: string
+          name: string
+          organization_id: string
+          priority?: Database["public"]["Enums"]["workflow_priority"]
+          product_id?: string | null
+          status?: Database["public"]["Enums"]["workflow_status"]
+          updated_at?: string
+        }
+        Update: {
+          assigned_to?: string | null
+          created_at?: string
+          created_by?: string | null
+          current_stage?: string | null
+          description?: string | null
+          due_date?: string | null
+          id?: string
+          name?: string
+          organization_id?: string
+          priority?: Database["public"]["Enums"]["workflow_priority"]
+          product_id?: string | null
+          status?: Database["public"]["Enums"]["workflow_status"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workflows_assigned_to_organization_id_fkey"
+            columns: ["assigned_to", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "workflows_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "workflows_product_id_organization_id_fkey"
+            columns: ["product_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id", "organization_id"]
+          },
+        ]
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      is_platform_admin: { Args: never; Returns: boolean }
+      touch_last_access: { Args: never; Returns: undefined }
+    }
+    Enums: {
+      asset_type: "image" | "video" | "pdf" | "doc"
+      attribute_level: "product" | "sku" | "inheritable"
+      attribute_type:
+        | "text"
+        | "text_multiline"
+        | "integer"
+        | "decimal"
+        | "boolean"
+        | "date"
+        | "select"
+        | "multiselect"
+        | "url"
+      billing_interval: "month" | "year"
+      channel_status: "connected" | "pending" | "error" | "disabled"
+      channel_type:
+        | "ecommerce"
+        | "marketplace"
+        | "erp"
+        | "print"
+        | "gdsn"
+        | "b2b"
+        | "app"
+        | "social"
+        | "other"
+      compliance_check: "fields" | "banned_terms" | "manual"
+      invitation_status: "pending" | "accepted" | "revoked" | "expired"
+      invoice_status: "draft" | "open" | "paid" | "void" | "uncollectible"
+      io_status: "processing" | "completed" | "completed_with_errors" | "failed"
+      io_type: "import" | "export" | "template"
+      lifecycle_status: "draft" | "active" | "archived"
+      org_status: "active" | "suspended"
+      product_status: "draft" | "published" | "incomplete"
+      publish_status: "pending" | "published" | "error" | "unpublished"
+      subscription_status:
+        | "trialing"
+        | "active"
+        | "past_due"
+        | "canceled"
+        | "unpaid"
+      user_status: "active" | "inactive" | "invited"
+      workflow_action:
+        | "create"
+        | "approve"
+        | "reject"
+        | "comment"
+        | "reassign"
+        | "block"
+        | "unblock"
+      workflow_priority: "low" | "normal" | "high"
+      workflow_status:
+        | "pending"
+        | "in_progress"
+        | "approved"
+        | "rejected"
+        | "blocked"
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {
+      asset_type: ["image", "video", "pdf", "doc"],
+      attribute_level: ["product", "sku", "inheritable"],
+      attribute_type: [
+        "text",
+        "text_multiline",
+        "integer",
+        "decimal",
+        "boolean",
+        "date",
+        "select",
+        "multiselect",
+        "url",
+      ],
+      billing_interval: ["month", "year"],
+      channel_status: ["connected", "pending", "error", "disabled"],
+      channel_type: [
+        "ecommerce",
+        "marketplace",
+        "erp",
+        "print",
+        "gdsn",
+        "b2b",
+        "app",
+        "social",
+        "other",
+      ],
+      compliance_check: ["fields", "banned_terms", "manual"],
+      invitation_status: ["pending", "accepted", "revoked", "expired"],
+      invoice_status: ["draft", "open", "paid", "void", "uncollectible"],
+      io_status: ["processing", "completed", "completed_with_errors", "failed"],
+      io_type: ["import", "export", "template"],
+      lifecycle_status: ["draft", "active", "archived"],
+      org_status: ["active", "suspended"],
+      product_status: ["draft", "published", "incomplete"],
+      publish_status: ["pending", "published", "error", "unpublished"],
+      subscription_status: [
+        "trialing",
+        "active",
+        "past_due",
+        "canceled",
+        "unpaid",
+      ],
+      user_status: ["active", "inactive", "invited"],
+      workflow_action: [
+        "create",
+        "approve",
+        "reject",
+        "comment",
+        "reassign",
+        "block",
+        "unblock",
+      ],
+      workflow_priority: ["low", "normal", "high"],
+      workflow_status: [
+        "pending",
+        "in_progress",
+        "approved",
+        "rejected",
+        "blocked",
+      ],
+    },
+  },
+} as const
