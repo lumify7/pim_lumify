@@ -1279,6 +1279,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      dashboard_metrics: { Args: never; Returns: Json }
       is_platform_admin: { Args: never; Returns: boolean }
       touch_last_access: { Args: never; Returns: undefined }
     }

@@ -115,7 +115,7 @@ npx supabase gen types typescript --project-id TU_PROJECT_REF > src/lib/types/da
 | # | Módulo | Estado |
 |---|---|---|
 | 1 | Login y autenticación | ✅ |
-| 2 | Dashboard con métricas reales | Pendiente |
+| 2 | Dashboard con métricas reales | ✅ |
 | 3 | Atributos | Pendiente |
 | 4 | Categorías | Pendiente |
 | 5 | Productos + compliance | Pendiente (motor de compliance ya activo en BD) |
