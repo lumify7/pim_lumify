@@ -43,6 +43,7 @@ Las migraciones están en `supabase/migrations/` y se aplican en orden:
 | `…0006_hardening.sql` | Endurecimiento de permisos |
 | `…0007_dashboard_metrics.sql` | Métricas del dashboard |
 | `…0008_attributes_module.sql` | Tipo image, protección de atributos de compliance, uso por atributo |
+| `…0009_categories_module.sql` | Mover ramas entre árboles, conteo de productos por categoría |
 
 Para aplicarlas con la CLI de Supabase:
 
@@ -119,7 +120,7 @@ npx supabase gen types typescript --project-id TU_PROJECT_REF > src/lib/types/da
 | 1 | Login y autenticación | ✅ |
 | 2 | Dashboard con métricas reales | ✅ |
 | 3 | Atributos | ✅ |
-| 4 | Categorías | Pendiente |
+| 4 | Categorías | ✅ |
 | 5 | Productos + compliance | Pendiente (motor de compliance ya activo en BD) |
 | 6 | Import / Export CSV | Pendiente |
 | 7 | DAM | Pendiente (bucket y políticas ya creados) |

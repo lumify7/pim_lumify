@@ -1286,6 +1286,13 @@ export type Database = {
           products: number
         }[]
       }
+      category_product_counts: {
+        Args: never
+        Returns: {
+          category_id: string
+          products: number
+        }[]
+      }
       dashboard_metrics: { Args: never; Returns: Json }
       is_platform_admin: { Args: never; Returns: boolean }
       touch_last_access: { Args: never; Returns: undefined }
