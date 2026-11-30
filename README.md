@@ -51,8 +51,8 @@ Las migraciones están en `supabase/migrations/` y se aplican en orden:
 | `…0014_dam_module.sql` | DAM: activos en varios productos, imagen principal, canales, grupos de metadatos DAM |
 | `…0015_io_assets.sql` | Import/Export de metadatos de activos |
 | `…0016_channels_module.sql` | Canales: credenciales en Vault, feed con token, publicación y despublicación automática |
-| `…0018_workflows_module.sql` | Workflows: plantillas con etapas, acciones con reglas y permisos, inicio automático |
 | `…0017_channel_connectors.sql` | Conectores Shopify / WooCommerce / PrestaShop: cola de sincronización y funciones solo para el servidor |
+| `…0018_workflows_module.sql` | Workflows: plantillas con etapas, acciones con reglas y permisos, inicio automático |
 
 Para aplicarlas con la CLI de Supabase:
 
