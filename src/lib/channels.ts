@@ -86,8 +86,43 @@ export const CHANNEL_STATUSES: { value: ChannelStatus; label: string; tag: strin
   { value: 'disabled', label: 'Desactivado', tag: 'tag-gray' },
 ];
 
-/** Sugerencias de conector (texto libre). */
-export const CONNECTORS = ['Shopify', 'WooCommerce', 'PrestaShop', 'Magento / Adobe Commerce', 'Salesforce Commerce', 'Amazon SP-API', 'Miravia', 'El Corte Inglés', 'Zalando', 'SAP S/4HANA', 'Microsoft Dynamics', 'Odoo', '1WorldSync', 'InDesign', 'Feed propio'];
+/** Sugerencias de conector (texto libre, para canales sin integración directa). */
+export const CONNECTORS = ['Magento / Adobe Commerce', 'Salesforce Commerce', 'SAP S/4HANA', 'Microsoft Dynamics', 'Odoo', '1WorldSync', 'InDesign', 'Feed propio'];
+
+/**
+ * Integraciones que se ofrecen según el tipo de canal.
+ * - kind: conector nativo disponible (sincronización directa).
+ * - soon: plataforma conocida sin conector todavía; el canal funciona con el feed.
+ */
+export type IntegrationOption =
+  | { id: Exclude<ConnectorKind, 'none'>; kind: Exclude<ConnectorKind, 'none'> }
+  | { id: string; soon: true; label: string; icon: string; note: string };
+
+export const INTEGRATIONS_BY_TYPE: Partial<Record<ChannelType, IntegrationOption[]>> = {
+  ecommerce: [{ id: 'shopify', kind: 'shopify' }, { id: 'woocommerce', kind: 'woocommerce' }, { id: 'prestashop', kind: 'prestashop' },
+    { id: 'Magento / Adobe Commerce', soon: true, label: 'Adobe Commerce', icon: '🟧', note: 'Magento 2' }],
+  marketplace: [
+    { id: 'Amazon', soon: true, label: 'Amazon', icon: '📦', note: 'Seller Central · SP-API' },
+    { id: 'Zalando', soon: true, label: 'Zalando', icon: '👟', note: 'Partner Program (zDirect)' },
+    { id: 'Miravia', soon: true, label: 'Miravia', icon: '🛍', note: 'Marketplace de Alibaba en España' },
+    { id: 'Mirakl', soon: true, label: 'Mirakl', icon: '🏬', note: 'El Corte Inglés, Carrefour, MediaMarkt, Leroy Merlin, Fnac, Decathlon…' },
+  ],
+  b2b: [{ id: 'shopify', kind: 'shopify' }, { id: 'woocommerce', kind: 'woocommerce' }, { id: 'prestashop', kind: 'prestashop' }],
+  erp: [
+    { id: 'SAP S/4HANA', soon: true, label: 'SAP S/4HANA', icon: '🏭', note: 'Vía feed o exportación' },
+    { id: 'Microsoft Dynamics', soon: true, label: 'Dynamics 365', icon: '🏭', note: 'Vía feed o exportación' },
+    { id: 'Odoo', soon: true, label: 'Odoo', icon: '🏭', note: 'Vía feed o exportación' },
+  ],
+  social: [
+    { id: 'Meta Commerce', soon: true, label: 'Meta (Facebook / Instagram)', icon: '💬', note: 'Catálogo con el feed CSV' },
+    { id: 'Google Merchant Center', soon: true, label: 'Google Merchant Center', icon: '🔎', note: 'Catálogo con el feed CSV' },
+  ],
+};
+
+/** ¿El conector nativo es compatible con el tipo de canal? */
+export function kindAllowedForType(kind: ConnectorKind, type: ChannelType) {
+  return kind === 'none' || (INTEGRATIONS_BY_TYPE[type] ?? []).some((o) => 'kind' in o && o.kind === kind);
+}
 
 export function isValidEndpoint(url: string) {
   if (!url) return true;

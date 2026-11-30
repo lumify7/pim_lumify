@@ -5,7 +5,7 @@ import { Modal } from '@/components/ui/Modal';
 import { createClient } from '@/lib/supabase/client';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import {
-  CHANNEL_STATUSES, CHANNEL_TYPES, CONNECTORS, STORE_CONNECTORS, isValidEndpoint, suggestSettings,
+  CHANNEL_STATUSES, CHANNEL_TYPES, CONNECTORS, INTEGRATIONS_BY_TYPE, STORE_CONNECTORS, isValidEndpoint, kindAllowedForType, suggestSettings,
   type Channel, type ChannelInput, type ChannelSettings, type ConnectorKind,
 } from '@/lib/channels';
 import { localeName, orgLocales } from '@/lib/locales';
@@ -67,13 +67,27 @@ export function ChannelFormModal({
   const set = <K extends keyof ChannelInput>(k: K, v: ChannelInput[K]) => setForm((f) => ({ ...f, [k]: v }));
   const setSetting = (k: keyof ChannelSettings, v: string) => setForm((f) => ({ ...f, settings: { ...f.settings, [k]: v || undefined } }));
   const store = form.connector_kind !== 'none' ? STORE_CONNECTORS[form.connector_kind] : null;
+  const integrations = INTEGRATIONS_BY_TYPE[form.type] ?? [];
+  const soonSelected = form.connector_kind === 'none' && integrations.some((o) => 'soon' in o && o.id === form.connector);
+
+  // Al cambiar el tipo se quita un conector que no corresponde (p. ej. Shopify en un marketplace)
+  function changeType(type: ChannelInput['type']) {
+    setForm((f) => (kindAllowedForType(f.connector_kind, type)
+      ? { ...f, type }
+      : { ...f, type, connector_kind: 'none', connector: '' }));
+  }
+
+  /** Plataforma sin conector directo todavía: se guarda como etiqueta y funciona con el feed. */
+  function chooseSoon(label: string) {
+    setForm((f) => ({ ...f, connector_kind: 'none', connector: label, feed_enabled: true }));
+  }
 
   function chooseKind(kind: ConnectorKind) {
     setForm((f) => {
       const next = { ...f, connector_kind: kind };
+      if (kind === 'none') next.connector = '';
       if (kind !== 'none') {
         next.connector = STORE_CONNECTORS[kind].label;
-        next.type = 'ecommerce';
         // Primera vez: proponemos el mapeo según los códigos de atributo existentes
         if (!Object.values(f.settings).some(Boolean)) next.settings = { ...suggestSettings(attrs.map((a) => a.code)), locale: f.locales[0] };
       }
@@ -130,7 +144,7 @@ export function ChannelFormModal({
         </div>
         <div className="mf-group">
           <label className="mf-label" htmlFor="cn-type">Tipo</label>
-          <select className="mf-select" id="cn-type" value={form.type} onChange={(e) => set('type', e.target.value as ChannelInput['type'])}>
+          <select className="mf-select" id="cn-type" value={form.type} onChange={(e) => changeType(e.target.value as ChannelInput['type'])}>
             {CHANNEL_TYPES.map((t) => <option key={t.value} value={t.value}>{t.icon} {t.label}</option>)}
           </select>
         </div>
@@ -148,25 +162,44 @@ export function ChannelFormModal({
 
       <div className="modal-section-title">Integración</div>
       <div className="ie-cat-grid">
-        <div role="button" tabIndex={0} className={cn('ie-cat-card', form.connector_kind === 'none' && 'selected')}
+        {integrations.map((o) => {
+          if ('kind' in o) {
+            const c = STORE_CONNECTORS[o.kind];
+            return (
+              <div key={o.id} role="button" tabIndex={0} className={cn('ie-cat-card', form.connector_kind === o.kind && 'selected')}
+                onClick={() => chooseKind(o.kind)} onKeyDown={(e) => e.key === 'Enter' && chooseKind(o.kind)}>
+                <div className="ie-cat-card-name">{c.icon} {c.label}{c.beta ? ' · beta' : ''}</div>
+                <div className="ie-cat-card-meta">Sincronización directa</div>
+              </div>
+            );
+          }
+          const selected = form.connector_kind === 'none' && form.connector === o.id;
+          return (
+            <div key={o.id} role="button" tabIndex={0} className={cn('ie-cat-card', selected && 'selected')} title={o.note}
+              onClick={() => chooseSoon(o.id)} onKeyDown={(e) => e.key === 'Enter' && chooseSoon(o.id)}>
+              <div className="ie-cat-card-name">{o.icon} {o.label} <span className="tag tag-gray" style={{ fontSize: 9, marginLeft: 4 }}>Próximamente</span></div>
+              <div className="ie-cat-card-meta">{o.note}</div>
+            </div>
+          );
+        })}
+        <div role="button" tabIndex={0} className={cn('ie-cat-card', form.connector_kind === 'none' && !soonSelected && 'selected')}
           onClick={() => chooseKind('none')} onKeyDown={(e) => e.key === 'Enter' && chooseKind('none')}>
           <div className="ie-cat-card-name">⊕ Otro / solo feed</div>
           <div className="ie-cat-card-meta">La plataforma descarga el feed</div>
         </div>
-        {(Object.keys(STORE_CONNECTORS) as Exclude<ConnectorKind, 'none'>[]).map((k) => (
-          <div key={k} role="button" tabIndex={0} className={cn('ie-cat-card', form.connector_kind === k && 'selected')}
-            onClick={() => chooseKind(k)} onKeyDown={(e) => e.key === 'Enter' && chooseKind(k)}>
-            <div className="ie-cat-card-name">{STORE_CONNECTORS[k].icon} {STORE_CONNECTORS[k].label}{STORE_CONNECTORS[k].beta ? ' · beta' : ''}</div>
-            <div className="ie-cat-card-meta">Sincronización directa</div>
-          </div>
-        ))}
       </div>
 
+      {soonSelected && (
+        <div style={{ fontSize: 12, color: 'var(--text-secondary)', padding: '10px 12px', background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: 8, margin: '12px 0' }}>
+          La sincronización directa con <strong>{form.connector}</strong> llegará próximamente. Mientras tanto el canal funciona con el <strong>feed</strong> (activado abajo)
+          o con un perfil de Import/Export; cuando el conector esté disponible podrás activarlo sin volver a publicar los productos.
+        </div>
+      )}
       {store ? (
         <div style={{ fontSize: 12, color: 'var(--text-secondary)', padding: '10px 12px', background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: 8, margin: '12px 0' }}>
           {store.help} <a href={store.doc} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent)' }}>Ver guía ↗</a>
         </div>
-      ) : (
+      ) : !soonSelected && (
         <div className="mf-group" style={{ margin: '12px 0' }}>
           <label className="mf-label" htmlFor="cn-connector">Conector / Plataforma</label>
           <input className="mf-input" id="cn-connector" list="cn-connectors" placeholder="Amazon, SAP, Miravia…" value={form.connector ?? ''} onChange={(e) => set('connector', e.target.value)} />
