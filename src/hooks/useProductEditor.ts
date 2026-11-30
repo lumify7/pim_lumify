@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { friendlyProductError } from '@/hooks/useProducts';
 import type { Json } from '@/lib/types/database';
-import type { Attribute, AttributeGroup, AttributeOption } from '@/lib/attributes';
+import { toLabels, type Attribute, type AttributeGroup, type AttributeOption } from '@/lib/attributes';
 import type { ComplianceIssue, ProductStatus } from '@/lib/products';
 
 export type EditorProduct = {
@@ -48,7 +48,7 @@ export function useProductEditor(productId: string | null) {
     const [p, attrs, grps, vals, comp, regs, hist, ast, team] = await Promise.all([
       supabase.from('products').select('id, sku, name, status, category_id, completeness_score, quality_score').eq('id', productId).single(),
       supabase.from('attributes')
-        .select('id, code, name, description, type, level, status, group_id, is_required, is_filterable, is_pdp_visible, is_exportable, is_localizable, all_channels, options, regulation, sort_order')
+        .select('id, code, name, labels, description, type, level, status, group_id, is_required, is_filterable, is_pdp_visible, is_exportable, is_localizable, all_channels, options, regulation, sort_order')
         .eq('organization_id', orgId).eq('status', 'active').order('sort_order').order('name'),
       supabase.from('attribute_groups').select('id, name, sort_order').eq('organization_id', orgId).order('sort_order'),
       supabase.from('product_attributes').select('attribute_id, locale, value').eq('product_id', productId),
@@ -68,7 +68,7 @@ export function useProductEditor(productId: string | null) {
     }
     setProduct({ ...p.data!, completeness_score: Number(p.data!.completeness_score) });
     setAttributes((attrs.data ?? []).map((a) => ({
-      ...a, options: (Array.isArray(a.options) ? a.options : []) as AttributeOption[], channel_ids: [],
+      ...a, labels: toLabels(a.labels), options: (Array.isArray(a.options) ? a.options : []) as AttributeOption[], channel_ids: [],
     })));
     setGroups(grps.data ?? []);
     setValues(Object.fromEntries((vals.data ?? []).map((v) => [valueKey(v.attribute_id, v.locale), v.value])));

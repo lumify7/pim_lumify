@@ -25,6 +25,11 @@ export function AttributeViewModal({
         <>
           <div className="view-row"><span className="view-label">Código</span><span className="view-val"><code style={{ fontFamily: 'var(--font-dm-mono)', color: 'var(--accent)' }}>{a.code}</code></span></div>
           <div className="view-row"><span className="view-label">Nombre</span><span className="view-val">{a.name}</span></div>
+          {Object.keys(a.labels).length > 0 && (
+            <div className="view-row"><span className="view-label">Traducciones</span><span className="view-val" style={{ color: 'var(--text-secondary)' }}>
+              {Object.entries(a.labels).map(([l, v]) => `${l}: ${v}`).join(' · ')}
+            </span></div>
+          )}
           <div className="view-row"><span className="view-label">Descripción</span><span className="view-val" style={{ color: 'var(--text-secondary)' }}>{a.description || '—'}</span></div>
           <div className="view-row"><span className="view-label">Tipo</span><span className="view-val"><span className="attr-tag">{a.type}</span></span></div>
           <div className="view-row"><span className="view-label">Grupo</span><span className="view-val">{groups.find((g) => g.id === a.group_id)?.name ?? 'Sin grupo'}</span></div>
@@ -49,6 +54,9 @@ export function AttributeViewModal({
                     <span key={o.value} style={{ fontSize: 11 }}>
                       <span style={{ padding: '3px 8px', borderRadius: 6, background: 'var(--accent-soft)', color: 'var(--accent)', fontFamily: 'var(--font-dm-mono)' }}>{o.value}</span>{' '}
                       <span style={{ color: 'var(--text-secondary)' }}>{o.label}</span>
+                      {o.labels && Object.keys(o.labels).length > 0 && (
+                        <span style={{ color: 'var(--text-muted)' }}> ({Object.entries(o.labels).map(([l, v]) => `${l}: ${v}`).join(', ')})</span>
+                      )}
                     </span>
                   ))}
                 </div>

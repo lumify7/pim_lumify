@@ -241,6 +241,7 @@ export type Database = {
           is_localizable: boolean
           is_pdp_visible: boolean
           is_required: boolean
+          labels: Json
           level: Database["public"]["Enums"]["attribute_level"]
           name: string
           options: Json
@@ -263,6 +264,7 @@ export type Database = {
           is_localizable?: boolean
           is_pdp_visible?: boolean
           is_required?: boolean
+          labels?: Json
           level?: Database["public"]["Enums"]["attribute_level"]
           name: string
           options?: Json
@@ -285,6 +287,7 @@ export type Database = {
           is_localizable?: boolean
           is_pdp_visible?: boolean
           is_required?: boolean
+          labels?: Json
           level?: Database["public"]["Enums"]["attribute_level"]
           name?: string
           options?: Json

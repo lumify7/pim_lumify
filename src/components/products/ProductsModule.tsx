@@ -10,6 +10,9 @@ import { ScoreRing } from '@/components/products/ScoreRing';
 import { ProductCreateModal } from '@/components/products/ProductCreateModal';
 import { ProductEditor } from '@/components/products/ProductEditor';
 import { LocaleSwitcher } from '@/components/products/LocaleSwitcher';
+import { orgLocales } from '@/lib/locales';
+import { optionLabel } from '@/lib/attributes';
+import { useCurrentUser } from '@/hooks/useCurrentUser';
 import {
   PRODUCT_STATUSES, completenessColor, displayValue, normalize, splitTerms,
   type ProductRow, type ProductStatus,
@@ -27,7 +30,8 @@ function StatusTag({ status }: { status: ProductStatus }) {
 
 export function ProductsModule({ canWrite }: { canWrite: boolean }) {
   const toast = useToast();
-  const [locale, setLocale] = useState('ES');
+  const primary = orgLocales(useCurrentUser().organization.locales)[0];
+  const [locale, setLocale] = useState(primary);
   const { products, categories, channels, filterable, loading, error, reload, createProduct, bulkStatus, deleteProducts } = useProducts(locale);
 
   const [search, setSearch] = useState('');
@@ -292,7 +296,7 @@ export function ProductsModule({ canWrite }: { canWrite: boolean }) {
                 ) : a.options.length ? (
                   <select value={f.value ?? ''} onChange={(e) => set({ value: e.target.value })}>
                     <option value="">Todos</option>
-                    {a.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                    {a.options.map((o) => <option key={o.value} value={o.value}>{optionLabel(o, locale)}</option>)}
                   </select>
                 ) : (
                   <input placeholder="contiene…" value={f.value ?? ''} onChange={(e) => set({ value: e.target.value })} />
@@ -329,7 +333,7 @@ export function ProductsModule({ canWrite }: { canWrite: boolean }) {
                 <div><span className="pdp-sku">{p.sku}</span></div>
                 <div className="pdp-name">
                   <a href="#" onClick={(e) => { e.preventDefault(); setEditingId(p.id); }} style={{ color: 'inherit', textDecoration: 'none' }}>{p.name}</a>
-                  {locale !== 'ES' && !p.locales.includes(locale) && <span style={{ fontSize: 10, color: 'var(--warning)', marginLeft: 6 }}>⚠ sin traducir</span>}
+                  {locale !== primary && !p.locales.includes(locale) && <span style={{ fontSize: 10, color: 'var(--warning)', marginLeft: 6 }}>⚠ sin traducir</span>}
                   {p.short_description && <small>{p.short_description}</small>}
                 </div>
                 <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{p.category_name ?? '—'}</div>

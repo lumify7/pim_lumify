@@ -4,12 +4,16 @@ export type AttributeType = Database['public']['Enums']['attribute_type'];
 export type AttributeLevel = Database['public']['Enums']['attribute_level'];
 export type LifecycleStatus = Database['public']['Enums']['lifecycle_status'];
 
-export type AttributeOption = { value: string; label: string };
+/** `label` = etiqueta en el idioma principal; `labels` = traducciones por idioma. */
+export type AttributeOption = { value: string; label: string; labels?: Record<string, string> };
+export type Labels = Record<string, string>;
 
 export type Attribute = {
   id: string;
   code: string;
   name: string;
+  /** Traducciones del nombre: { EN: 'Colour' }. `name` es el idioma principal. */
+  labels: Labels;
   description: string | null;
   type: AttributeType;
   level: AttributeLevel;
@@ -64,6 +68,22 @@ export function slugifyCode(name: string) {
 
 export function normalizeTerm(s: string) {
   return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+}
+
+/** Nombre del atributo en un idioma (cae al idioma principal si no hay traducción). */
+export function attributeLabel(a: Pick<Attribute, 'name' | 'labels'>, locale: string) {
+  return a.labels?.[locale]?.trim() || a.name;
+}
+
+/** Etiqueta de una opción en un idioma (cae a la etiqueta principal). */
+export function optionLabel(o: AttributeOption, locale: string) {
+  return o.labels?.[locale]?.trim() || o.label || o.value;
+}
+
+/** Normaliza el jsonb `labels` que llega de la base de datos. */
+export function toLabels(raw: unknown): Labels {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  return Object.fromEntries(Object.entries(raw as Record<string, unknown>).filter(([, v]) => typeof v === 'string' && v.trim()) as [string, string][]);
 }
 
 export function hasOptions(type: AttributeType) {

@@ -2,13 +2,15 @@
 
 import { useEffect, useState } from 'react';
 import { Modal } from '@/components/ui/Modal';
+import { useCurrentUser } from '@/hooks/useCurrentUser';
+import { localeName, orgLocales } from '@/lib/locales';
 import {
   ATTRIBUTE_TYPES, CODE_PATTERN, LEVELS, STATUSES, hasOptions, slugifyCode,
   type Attribute, type AttributeGroup, type AttributeInput, type AttributeOption, type ChannelRef,
 } from '@/lib/attributes';
 
 const EMPTY: AttributeInput = {
-  code: '', name: '', description: '', type: 'text', level: 'product', status: 'draft', group_id: null,
+  code: '', name: '', labels: {}, description: '', type: 'text', level: 'product', status: 'draft', group_id: null,
   is_required: false, is_filterable: false, is_pdp_visible: false, is_exportable: true, is_localizable: false,
   all_channels: true, options: [], channel_ids: [],
 };
@@ -32,10 +34,16 @@ export function AttributeFormModal({
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const isEdit = Boolean(attribute);
+  const locales = orgLocales(useCurrentUser().organization.locales);
+  const primary = locales[0];
+  // Idioma en el que se editan las etiquetas (nombre del atributo y de sus opciones)
+  const [editLocale, setEditLocale] = useState(primary);
+  const translating = editLocale !== primary;
 
   useEffect(() => {
     if (!open) return;
     setError(null);
+    setEditLocale(primary);
     setOptValue('');
     setOptLabel('');
     if (attribute) {
@@ -46,12 +54,24 @@ export function AttributeFormModal({
       setForm({ ...EMPTY, group_id: defaultGroupId ?? groups[0]?.id ?? null });
       setCodeTouched(false);
     }
-  }, [open, attribute, defaultGroupId, groups]);
+  }, [open, attribute, defaultGroupId, groups, primary]);
 
   const set = <K extends keyof AttributeInput>(key: K, value: AttributeInput[K]) => setForm((f) => ({ ...f, [key]: value }));
 
   function onNameChange(name: string) {
     setForm((f) => ({ ...f, name, code: !isEdit && !codeTouched ? slugifyCode(name) : f.code }));
+  }
+
+  function setNameFor(locale: string, name: string) {
+    if (locale === primary) onNameChange(name);
+    else set('labels', { ...form.labels, [locale]: name });
+  }
+
+  function setOptionLabel(index: number, label: string) {
+    set('options', form.options.map((o, i) => {
+      if (i !== index) return o;
+      return translating ? { ...o, labels: { ...(o.labels ?? {}), [editLocale]: label } } : { ...o, label };
+    }));
   }
 
   function addOption() {
@@ -61,7 +81,10 @@ export function AttributeFormModal({
       setError(`Ya existe una opción con el valor "${value}".`);
       return;
     }
-    set('options', [...form.options, { value, label: optLabel.trim() || value }]);
+    const label = optLabel.trim();
+    set('options', [...form.options, translating
+      ? { value, label: value, labels: label ? { [editLocale]: label } : {} }
+      : { value, label: label || value }]);
     setOptValue('');
     setOptLabel('');
     setError(null);
@@ -79,14 +102,19 @@ export function AttributeFormModal({
     if (!CODE_PATTERN.test(code)) return setError('El código solo puede tener minúsculas, números y guion bajo (ej: color_primario).');
     if (!isEdit && existingCodes.includes(code)) return setError(`Ya existe un atributo con el código "${code}".`);
     if (hasOptions(form.type) && form.options.length === 0) return setError('Añade al menos una opción de valor para este tipo.');
+    const clean = (l: Record<string, string> | undefined) =>
+      Object.fromEntries(Object.entries(l ?? {}).map(([k, v]) => [k, v.trim()]).filter(([k, v]) => v && k !== primary));
 
     setSaving(true);
     const err = await onSave({
       ...form,
       name,
       code,
+      labels: clean(form.labels),
       description: form.description?.trim() || null,
-      options: hasOptions(form.type) ? form.options : ([] as AttributeOption[]),
+      options: hasOptions(form.type)
+        ? form.options.map((o) => ({ value: o.value, label: o.label.trim() || o.value, labels: clean(o.labels) }))
+        : ([] as AttributeOption[]),
       channel_ids: form.all_channels ? [] : form.channel_ids,
     });
     setSaving(false);
@@ -104,12 +132,30 @@ export function AttributeFormModal({
           <button className="btn-primary" onClick={submit} disabled={saving}>{saving ? 'Guardando…' : 'Guardar'}</button>
         </>
       }>
-      <div className="modal-section-title">Identificación</div>
+      <div className="modal-section-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <span>Identificación</span>
+        {locales.length > 1 && (
+          <div style={{ marginLeft: 'auto', display: 'flex', gap: 4, alignItems: 'center', textTransform: 'none', letterSpacing: 0 }}>
+            <span className="mf-hint" style={{ marginRight: 4 }}>Idioma de las etiquetas:</span>
+            {locales.map((l) => (
+              <button key={l} type="button" className={l === editLocale ? 'pdp-lang-option active' : 'pdp-lang-option'}
+                style={{ fontSize: 10, padding: '3px 8px' }} title={localeName(l)} onClick={() => setEditLocale(l)}>
+                {l}{l === primary ? ' ★' : ''}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
       <div className="modal-grid-2">
         <div className="mf-group">
-          <label className="mf-label" htmlFor="mf-name">Nombre *</label>
-          <input className="mf-input" id="mf-name" placeholder="Ej: Color primario" value={form.name}
-            onChange={(e) => onNameChange(e.target.value)} autoFocus />
+          <label className="mf-label" htmlFor="mf-name">
+            {translating ? `Nombre en ${localeName(editLocale)}` : 'Nombre *'}
+          </label>
+          <input className="mf-input" id="mf-name"
+            placeholder={translating ? (form.name || 'Traducción del nombre') : 'Ej: Color primario'}
+            value={translating ? (form.labels[editLocale] ?? '') : form.name}
+            onChange={(e) => setNameFor(editLocale, e.target.value)} autoFocus />
+          {translating && <span className="mf-hint">Si lo dejas vacío se mostrará «{form.name || '—'}».</span>}
         </div>
         <div className="mf-group">
           <label className="mf-label" htmlFor="mf-code">Código *</label>
@@ -158,7 +204,9 @@ export function AttributeFormModal({
 
       {hasOptions(form.type) && (
         <>
-          <div className="modal-section-title">Opciones de valor</div>
+          <div className="modal-section-title">
+            Opciones de valor{translating ? ` · etiquetas en ${localeName(editLocale)}` : ''}
+          </div>
           <div className="attr-options-list">
             {form.options.length === 0 ? (
               <div className="attr-options-empty">Sin opciones todavía. Añade la primera abajo.</div>
@@ -166,17 +214,28 @@ export function AttributeFormModal({
               form.options.map((o, i) => (
                 <div className="attr-option-row" key={o.value}>
                   <span className="opt-value">{o.value}</span>
-                  <span className="opt-label">{o.label}</span>
+                  <input className="opt-label" aria-label={`Etiqueta de ${o.value}`}
+                    style={{ background: 'transparent', border: '1px solid transparent', borderRadius: 6, padding: '3px 6px', outline: 'none', fontFamily: 'inherit' }}
+                    onFocus={(e) => (e.currentTarget.style.borderColor = 'var(--border-active)')}
+                    onBlur={(e) => (e.currentTarget.style.borderColor = 'transparent')}
+                    placeholder={translating ? o.label : o.value}
+                    value={translating ? (o.labels?.[editLocale] ?? '') : o.label}
+                    onChange={(e) => setOptionLabel(i, e.target.value)} />
                   <button className="opt-remove" title="Eliminar" type="button"
                     onClick={() => set('options', form.options.filter((_, j) => j !== i))}>✕</button>
                 </div>
               ))
             )}
           </div>
+          {form.options.length > 0 && (
+            <div className="mf-hint" style={{ margin: '-4px 0 8px' }}>
+              Haz clic en una etiqueta para editarla. El valor interno no cambia para no romper los productos que ya lo usan.
+            </div>
+          )}
           <div className="attr-option-add">
             <input placeholder="Valor interno (ej: azul_marino)" value={optValue} onChange={(e) => setOptValue(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addOption(); } }} />
-            <input placeholder="Etiqueta visible (ej: Azul marino)" value={optLabel} onChange={(e) => setOptLabel(e.target.value)}
+            <input placeholder={translating ? `Etiqueta en ${editLocale}` : 'Etiqueta visible (ej: Azul marino)'} value={optLabel} onChange={(e) => setOptLabel(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addOption(); } }} />
             <button className="attr-option-add-btn" type="button" onClick={addOption}>+ Añadir</button>
           </div>

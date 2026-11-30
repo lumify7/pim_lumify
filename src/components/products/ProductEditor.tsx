@@ -5,8 +5,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { useProductEditor, valueKey } from '@/hooks/useProductEditor';
 import { useToast } from '@/hooks/useToast';
 import { LocaleSwitcher } from '@/components/products/LocaleSwitcher';
+import { useCurrentUser } from '@/hooks/useCurrentUser';
+import { orgLocales } from '@/lib/locales';
 import type { Json } from '@/lib/types/database';
-import type { Attribute } from '@/lib/attributes';
+import { attributeLabel, optionLabel, type Attribute } from '@/lib/attributes';
 import type { CategoryOption } from '@/hooks/useProducts';
 import {
   PRODUCT_STATUSES, completenessColor, displayValue, inputToValue, scoreColor, valueToInput,
@@ -40,19 +42,33 @@ export function ProductEditor({
     useProductEditor(productId);
 
   const [tab, setTab] = useState<Tab>('ficha');
-  const [locale, setLocale] = useState('ES');
+  const primary = orgLocales(useCurrentUser().organization.locales)[0];
+  const [locale, setLocale] = useState(primary);
+  // Idiomas configurados que el usuario ha añadido a esta ficha (aún sin contenido)
+  const [extraLocales, setExtraLocales] = useState<string[]>([]);
   const [base, setBase] = useState<{ sku: string; name: string; category_id: string | null }>({ sku: '', name: '', category_id: null });
   const [changes, setChanges] = useState<Record<string, Json | null>>({});
+  // Texto tal cual lo escribe el usuario (sin recortar) para que los espacios no se pierdan
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (product) setBase({ sku: product.sku, name: product.name, category_id: product.category_id });
     setChanges({});
+    setDrafts({});
   }, [product]);
 
   useEffect(() => {
     if (productId) setTab('ficha');
-  }, [productId]);
+    setLocale(primary);
+    setExtraLocales([]);
+  }, [productId, primary]);
+
+  // Idiomas visibles en la ficha: el principal, los que ya tienen contenido y los añadidos
+  const shownLocales = useMemo(() => {
+    const withContent = Object.keys(values).map((k) => k.split('|')[1]).filter(Boolean);
+    return Array.from(new Set([primary, ...withContent, ...extraLocales]));
+  }, [values, primary, extraLocales]);
 
   const baseDirty = Boolean(product && (base.sku !== product.sku || base.name !== product.name || base.category_id !== product.category_id));
   const dirty = baseDirty || Object.keys(changes).length > 0;
@@ -80,6 +96,7 @@ export function ProductEditor({
 
   function setValue(a: Attribute, input: string | boolean | string[]) {
     const k = keyFor(a);
+    if (typeof input === 'string') setDrafts((d) => ({ ...d, [k]: input }));
     const next = inputToValue(a, input);
     const original = values[k] ?? null;
     setChanges((c) => {
@@ -129,14 +146,15 @@ export function ProductEditor({
   // Se llama como función (no como componente) para no perder el foco al escribir
   function renderField(a: Attribute) {
     const v = current(a);
-    const input = valueToInput(a, v);
+    const k = keyFor(a);
+    const input = typeof valueToInput(a, v) === 'string' && k in drafts ? drafts[k] : valueToInput(a, v);
     const ro = !canWrite;
     const id = `pe-attr-${a.code}`;
     let control: React.ReactNode;
     if (a.type === 'boolean') {
       control = (
         <label className="mf-checkbox" style={{ width: 'fit-content' }}>
-          <input type="checkbox" id={id} checked={input === true} disabled={ro} onChange={(e) => setValue(a, e.target.checked)} /> {a.name}
+          <input type="checkbox" id={id} checked={input === true} disabled={ro} onChange={(e) => setValue(a, e.target.checked)} /> {attributeLabel(a, locale)}
         </label>
       );
     } else if (a.type === 'text_multiline') {
@@ -146,7 +164,7 @@ export function ProductEditor({
       control = (
         <select className="mf-select" id={id} disabled={ro} value={input as string} onChange={(e) => setValue(a, e.target.value)}>
           <option value="">—</option>
-          {a.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          {a.options.map((o) => <option key={o.value} value={o.value}>{optionLabel(o, locale)}</option>)}
         </select>
       );
     } else if (a.type === 'multiselect') {
@@ -156,7 +174,7 @@ export function ProductEditor({
           {a.options.map((o) => (
             <span key={o.value} className={sel.includes(o.value) ? 'mf-channel-chip selected' : 'mf-channel-chip'}
               onClick={() => !ro && setValue(a, sel.includes(o.value) ? sel.filter((x) => x !== o.value) : [...sel, o.value])}>
-              {o.label}
+              {optionLabel(o, locale)}
             </span>
           ))}
           {!a.options.length && <span className="mf-hint">Este atributo no tiene opciones definidas.</span>}
@@ -171,7 +189,7 @@ export function ProductEditor({
     return (
       <div className={cn('pf-row', a.is_required && 'pf-required')} key={a.id}>
         <div className="pf-label-row">
-          <label className="pf-label" htmlFor={id} style={{ flex: 'none' }}>{a.name}</label>
+          <label className="pf-label" htmlFor={id} style={{ flex: 'none' }}>{attributeLabel(a, locale)}</label>
           {a.is_required && <><span className="pf-req-star">★</span><span className="pf-req-badge">Obligatorio</span></>}
           {a.is_localizable && <span className="pf-loc-badge">{locale}</span>}
           {a.regulation && <span className="attr-tag attr-tag-reg" style={{ fontSize: 9, padding: '0 5px' }}>⚖ {a.regulation}</span>}
@@ -184,7 +202,7 @@ export function ProductEditor({
     );
   }
 
-  const localeWarning = locale !== 'ES' && attributes.some((a) => a.is_localizable) &&
+  const localeWarning = locale !== primary && attributes.some((a) => a.is_localizable) &&
     !attributes.some((a) => a.is_localizable && values[valueKey(a.id, locale)] !== undefined) ? (
       <div style={{ fontSize: 11, color: 'var(--warning)', padding: '8px 10px', background: 'rgba(245,158,11,.08)', borderRadius: 6, marginBottom: 14 }}>
         ⚠ Sin contenido en {locale}. Los cambios en los campos traducibles guardarán la traducción.
@@ -200,7 +218,8 @@ export function ProductEditor({
           <div className="pdp-editor-head-row">
             <span className="pdp-editor-sku">{product?.sku}</span>
             <span className="pdp-editor-name">{product?.name ?? (loading ? 'Cargando…' : '')}</span>
-            <div style={{ marginLeft: 'auto' }}><LocaleSwitcher value={locale} onChange={setLocale} size="sm" /></div>
+            <div style={{ marginLeft: 'auto' }}><LocaleSwitcher value={locale} onChange={setLocale} size="sm" shown={shownLocales}
+              onAdd={(l) => setExtraLocales((x) => (x.includes(l) ? x : [...x, l]))} /></div>
             <button className="pdp-editor-close" onClick={close} aria-label="Cerrar">✕</button>
           </div>
           {product && (

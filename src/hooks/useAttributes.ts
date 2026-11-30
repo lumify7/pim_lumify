@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
-import type { Attribute, AttributeGroup, AttributeInput, AttributeOption, ChannelRef } from '@/lib/attributes';
+import { toLabels, type Attribute, type AttributeGroup, type AttributeInput, type AttributeOption, type ChannelRef } from '@/lib/attributes';
 
 /** Traduce errores de Postgres a mensajes comprensibles. */
 function friendlyError(e: { code?: string; message: string }) {
@@ -34,7 +34,7 @@ export function useAttributes() {
     const [attrs, grps, chs, use] = await Promise.all([
       supabase
         .from('attributes')
-        .select('id, code, name, description, type, level, status, group_id, is_required, is_filterable, is_pdp_visible, is_exportable, is_localizable, all_channels, options, regulation, sort_order, attribute_channels(channel_id)')
+        .select('id, code, name, labels, description, type, level, status, group_id, is_required, is_filterable, is_pdp_visible, is_exportable, is_localizable, all_channels, options, regulation, sort_order, attribute_channels(channel_id)')
         .eq('organization_id', orgId)
         .order('sort_order')
         .order('name'),
@@ -49,8 +49,9 @@ export function useAttributes() {
       return;
     }
     setAttributes(
-      (attrs.data ?? []).map(({ attribute_channels, options, ...a }) => ({
+      (attrs.data ?? []).map(({ attribute_channels, options, labels, ...a }) => ({
         ...a,
+        labels: toLabels(labels),
         options: (Array.isArray(options) ? options : []) as AttributeOption[],
         channel_ids: (attribute_channels ?? []).map((c) => c.channel_id),
       })),
@@ -78,7 +79,7 @@ export function useAttributes() {
 
   function toRow(input: AttributeInput) {
     const { channel_ids: _ignored, ...row } = input;
-    return { ...row, options: row.options as unknown as Database_Json, organization_id: orgId };
+    return { ...row, options: row.options as unknown as Database_Json, labels: row.labels as Database_Json, organization_id: orgId };
   }
 
   /** Devuelve null si va bien o el mensaje de error. */
