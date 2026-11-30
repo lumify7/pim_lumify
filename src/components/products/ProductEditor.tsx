@@ -5,6 +5,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useProductEditor, valueKey } from '@/hooks/useProductEditor';
 import { useToast } from '@/hooks/useToast';
 import { LocaleSwitcher } from '@/components/products/LocaleSwitcher';
+import { ProductAssetsTab } from '@/components/products/ProductAssetsTab';
+import { usePermissions } from '@/hooks/usePermissions';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { orgLocales } from '@/lib/locales';
 import type { Json } from '@/lib/types/database';
@@ -17,12 +19,6 @@ import {
 import { timeAgo } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
-const ASSET_TYPES = [
-  { type: 'image', label: 'Imágenes', icon: '🖼' },
-  { type: 'video', label: 'Vídeos', icon: '🎬' },
-  { type: 'pdf', label: 'Documentos PDF', icon: '📄' },
-  { type: 'doc', label: 'Otros documentos', icon: '📎' },
-];
 
 const STATUS_LABEL: Record<string, string> = { published: 'Publicado', draft: 'Borrador', incomplete: 'Incompleto' };
 
@@ -38,7 +34,11 @@ export function ProductEditor({
   onChanged: () => void;
 }) {
   const toast = useToast();
-  const { product, attributes, groups, values, compliance, regulations, history, assets, loading, error, save, setStatus } =
+  const perms = usePermissions();
+  const {
+    product, attributes, groups, values, compliance, regulations, history, assets, loading, error, save, setStatus,
+    setMainAsset, unlinkAsset, linkAssets, searchAssets, uploadToProduct,
+  } =
     useProductEditor(productId);
 
   const [tab, setTab] = useState<Tab>('ficha');
@@ -319,31 +319,10 @@ export function ProductEditor({
               {(groupTabs.find((g) => `grp:${g.id}` === tab)?.attrs ?? []).map((a) => renderField(a))}
             </>
           ) : tab === 'dam' ? (
-            <>
-              {ASSET_TYPES.map(({ type, label, icon }) => {
-                const list = assets.filter((x) => x.file_type === type);
-                return (
-                  <div key={type} style={{ marginBottom: 20 }}>
-                    <div style={{ fontSize: 12, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.6px', color: 'var(--text-muted)', marginBottom: 10 }}>
-                      {icon} {label} <span style={{ fontSize: 11, background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: 999, padding: '1px 8px', fontWeight: 400 }}>{list.length}</span>
-                    </div>
-                    {list.length ? (
-                      <div className="pdp-assets-grid">
-                        {list.map((x) => (
-                          <div key={x.id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3 }}>
-                            <div className="pdp-asset-thumb">{icon}</div>
-                            <span style={{ fontSize: 10, color: 'var(--text-muted)', maxWidth: 80, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.file_name}</span>
-                          </div>
-                        ))}
-                      </div>
-                    ) : <div className="mf-hint">Sin {label.toLowerCase()} vinculados.</div>}
-                  </div>
-                );
-              })}
-              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                Los activos se suben y vinculan desde el <Link href="/dam" style={{ color: 'var(--accent)' }}>módulo DAM</Link>.
-              </div>
-            </>
+            <ProductAssetsTab product={{ id: product.id, sku: product.sku, name: product.name }} assets={assets}
+              canLink={canWrite || perms.canWrite('dam')} canUpload={perms.canWrite('dam')}
+              setMainAsset={setMainAsset} unlinkAsset={unlinkAsset} linkAssets={linkAssets}
+              searchAssets={searchAssets} uploadToProduct={uploadToProduct} />
           ) : tab === 'compliance' ? (
             <>
               <div className={cn('compliance-banner', score >= 80 ? 'pass' : score >= 50 ? 'warn' : 'fail')}>

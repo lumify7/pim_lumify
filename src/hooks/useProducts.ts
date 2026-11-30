@@ -53,7 +53,7 @@ export function useProducts(locale: string) {
     const [cats, chs, attrs] = await Promise.all([
       supabase.from('categories').select('id, name, level, category_trees(name)').eq('organization_id', orgId).order('name'),
       supabase.from('channels').select('id, name').eq('organization_id', orgId).order('name'),
-      supabase.from('attributes').select('id, code, name, type, options')
+      supabase.from('attributes').select('id, code, name, type, options, attribute_groups(scope)')
         .eq('organization_id', orgId).eq('is_filterable', true).neq('status', 'archived').order('name'),
     ]);
     setCategories((cats.data ?? []).map((c) => ({
@@ -61,7 +61,9 @@ export function useProducts(locale: string) {
       tree_name: (c.category_trees as unknown as { name: string } | null)?.name ?? '',
     })));
     setChannels(chs.data ?? []);
-    setFilterable((attrs.data ?? []).map((a) => ({ ...a, options: (Array.isArray(a.options) ? a.options : []) as AttributeOption[] })));
+    setFilterable((attrs.data ?? [])
+      .filter((a) => (a.attribute_groups as { scope: string } | null)?.scope !== 'asset') // los metadatos DAM no filtran productos
+      .map(({ attribute_groups: _g, ...a }) => ({ ...a, options: (Array.isArray(a.options) ? a.options : []) as AttributeOption[] })));
     await loadProducts();
     setLoading(false);
   }, [supabase, orgId, loadProducts]);

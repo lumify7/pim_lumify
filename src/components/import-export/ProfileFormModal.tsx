@@ -47,12 +47,14 @@ export function ProfileFormModal({
   const optional = spec.fields.filter((f) => !f.locked);
   const fields = new Set(form.config.fields ?? optional.map((f) => f.key));
   const locales = new Set(form.config.locales ?? []);
-  const hasLocalized = form.entity !== 'categories';
+  const hasLocalized = form.entity === 'products' || form.entity === 'attributes' || form.entity === 'attribute_options';
 
   // ─── Atributos (productos) ────────────────────────────────────────
-  const activeAttrs = useMemo(() => ctx.attributes.filter((a) => a.status !== 'archived'), [ctx.attributes]);
+  const assetGroups = useMemo(() => new Set(ctx.groups.filter((g) => g.scope === 'asset').map((g) => g.id)), [ctx.groups]);
+  // En perfiles de productos no entran los metadatos de activos DAM
+  const activeAttrs = useMemo(() => ctx.attributes.filter((a) => a.status !== 'archived' && !(a.group_id && assetGroups.has(a.group_id))), [ctx.attributes, assetGroups]);
   const attrGroups = useMemo(() => {
-    const list = ctx.groups.map((g) => ({ id: g.id, name: g.name, attrs: activeAttrs.filter((a) => a.group_id === g.id) }));
+    const list = ctx.groups.filter((g) => g.scope !== 'asset').map((g) => ({ id: g.id, name: g.name, attrs: activeAttrs.filter((a) => a.group_id === g.id) }));
     list.push({ id: NO_GROUP, name: 'Sin grupo', attrs: activeAttrs.filter((a) => !a.group_id) });
     return list.filter((g) => g.attrs.length);
   }, [ctx.groups, activeAttrs]);
@@ -76,7 +78,8 @@ export function ProfileFormModal({
 
   // ─── Alcance ──────────────────────────────────────────────────────
   const roots = ctx.categories.filter((c) => c.tree_id === form.config.tree_id && !c.parent_id);
-  const optionAttrs = activeAttrs.filter((a) => a.type === 'select' || a.type === 'multiselect');
+  const metaAttrs = ctx.attributes.filter((a) => a.status !== 'archived' && a.group_id && assetGroups.has(a.group_id));
+  const optionAttrs = ctx.attributes.filter((a) => a.status !== 'archived').filter((a) => a.type === 'select' || a.type === 'multiselect');
 
   function toggleIn(key: 'fields' | 'locales' | 'group_ids' | 'attribute_codes', value: string, current: Set<string>) {
     const next = new Set(current);
@@ -92,11 +95,11 @@ export function ProfileFormModal({
     if (form.entity === 'products' && !(form.config.attribute_codes ?? []).length && !window.confirm('El perfil no incluye ningún atributo (solo SKU, nombre, categoría y estado). ¿Guardarlo así?')) return;
     setSaving(true);
     const config: ProfileConfig = { ...form.config };
-    if (form.entity !== 'products') { delete config.category_id; if (form.entity !== 'attribute_options') delete config.attribute_codes; }
+    if (form.entity !== 'products') { delete config.category_id; if (form.entity !== 'attribute_options' && form.entity !== 'assets') delete config.attribute_codes; }
     if (form.entity !== 'products' && form.entity !== 'categories') delete config.tree_id;
     if (form.entity !== 'attributes') delete config.group_ids;
-    if (form.entity === 'categories') delete config.locales;
-    const err = await onSave({ ...form, name, description: form.description?.trim() || null, config }, isEdit ? profile!.id : undefined);
+    if (form.entity === 'categories' || form.entity === 'assets') delete config.locales;
+    const err = await onSave({ ...form, mode: form.entity === 'assets' ? 'update' : form.mode, name, description: form.description?.trim() || null, config }, isEdit ? profile!.id : undefined);
     setSaving(false);
     if (err) setError(err);
   }
@@ -131,8 +134,8 @@ export function ProfileFormModal({
             <div key={e} role="button" tabIndex={isEdit ? -1 : 0}
               className={cn('ie-cat-card', form.entity === e && 'selected')}
               style={isEdit && form.entity !== e ? { opacity: 0.4, cursor: 'default' } : undefined}
-              onClick={() => !isEdit && setForm((f) => ({ ...f, entity: e, config: {} }))}
-              onKeyDown={(ev) => ev.key === 'Enter' && !isEdit && setForm((f) => ({ ...f, entity: e, config: {} }))}>
+              onClick={() => !isEdit && setForm((f) => ({ ...f, entity: e, config: {}, mode: e === 'assets' ? 'update' : f.mode }))}
+              onKeyDown={(ev) => ev.key === 'Enter' && !isEdit && setForm((f) => ({ ...f, entity: e, config: {}, mode: e === 'assets' ? 'update' : f.mode }))}>
               <div className="ie-cat-card-name">{ENTITIES[e].icon} {ENTITIES[e].label}</div>
               <div className="ie-cat-card-meta">{ENTITIES[e].description}</div>
             </div>
@@ -150,7 +153,7 @@ export function ProfileFormModal({
         </div>
         <div className="mf-group">
           <label className="mf-label" htmlFor="pf-mode">Al importar</label>
-          <select className="mf-select" id="pf-mode" value={form.mode} disabled={form.usage === 'export'} onChange={(e) => set('mode', e.target.value as ProfileInput['mode'])}>
+          <select className="mf-select" id="pf-mode" value={form.entity === 'assets' ? 'update' : form.mode} disabled={form.usage === 'export' || form.entity === 'assets'} onChange={(e) => set('mode', e.target.value as ProfileInput['mode'])}>
             {MODES.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
           </select>
         </div>
@@ -218,6 +221,21 @@ export function ProfileFormModal({
               ))}
             </div>
           ) : <div className="mf-hint">Aún no hay atributos de tipo select o multiselect.</div>}
+        </>
+      )}
+
+      {form.entity === 'assets' && (
+        <>
+          <div className="modal-section-title">Metadatos DAM · {selectedCodes.size} de {metaAttrs.length}</div>
+          {metaAttrs.length ? (
+            <div className="mf-channel-list">
+              {metaAttrs.map((a) => (
+                <span key={a.id} className={selectedCodes.has(a.code) ? 'mf-channel-chip selected' : 'mf-channel-chip'}
+                  onClick={() => toggleIn('attribute_codes', a.code, selectedCodes)} title={`${a.code} · ${a.type}`}>{a.name}</span>
+              ))}
+            </div>
+          ) : <div className="mf-hint">No hay atributos en grupos de metadatos DAM. Créalos en Atributos.</div>}
+          <div className="mf-hint" style={{ marginTop: 6 }}>Los activos se crean subiendo archivos en el DAM; con este perfil se actualizan sus datos.</div>
         </>
       )}
 

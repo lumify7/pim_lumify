@@ -38,7 +38,7 @@ export function useAttributes() {
         .eq('organization_id', orgId)
         .order('sort_order')
         .order('name'),
-      supabase.from('attribute_groups').select('id, name, sort_order').eq('organization_id', orgId).order('sort_order').order('name'),
+      supabase.from('attribute_groups').select('id, name, sort_order, scope').eq('organization_id', orgId).order('sort_order').order('name'),
       supabase.from('channels').select('id, name').eq('organization_id', orgId).order('name'),
       supabase.rpc('attribute_usage'),
     ]);
@@ -115,9 +115,9 @@ export function useAttributes() {
     return null;
   }
 
-  async function createGroup(name: string): Promise<string | null> {
+  async function createGroup(name: string, scope: 'product' | 'asset' = 'product'): Promise<string | null> {
     const sort = groups.reduce((m, g) => Math.max(m, g.sort_order), 0) + 1;
-    const { error } = await supabase.from('attribute_groups').insert({ name, organization_id: orgId, sort_order: sort });
+    const { error } = await supabase.from('attribute_groups').insert({ name, organization_id: orgId, sort_order: sort, scope });
     if (error) return friendlyError(error);
     await load();
     return null;

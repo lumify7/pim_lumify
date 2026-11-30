@@ -9,12 +9,12 @@ import { downloadCsv, toCsv } from '@/lib/csv';
 import { formatNumber } from '@/lib/format';
 import {
   ENTITIES, MODES, USAGES, defaultProfiles, exportRows, profileColumns, profileSummary, slug, templateComments,
-  type ExportProduct, type IoEntity, type IoProfile, type ProfileContext,
+  type ExportAsset, type ExportProduct, type IoEntity, type IoProfile, type ProfileContext,
 } from '@/lib/importExport';
 import { cn } from '@/lib/utils';
 
 export function ProfilesPanel({
-  profiles, ctx, canWrite, onSave, onCreateMany, onDelete, onImport, fetchProducts, logOperation,
+  profiles, ctx, canWrite, onSave, onCreateMany, onDelete, onImport, fetchProducts, fetchAssets, logOperation,
 }: {
   profiles: IoProfile[];
   ctx: ProfileContext;
@@ -24,6 +24,7 @@ export function ProfilesPanel({
   onDelete: (id: string) => Promise<string | null>;
   onImport: (profile: IoProfile) => void;
   fetchProducts: (p: IoProfile) => Promise<ExportProduct[]>;
+  fetchAssets: () => Promise<ExportAsset[]>;
   logOperation: (e: { type: IoLog['type']; entity: IoEntity; profile_id: string | null; file_name: string; status: IoLog['status']; rows_processed: number; rows_ok: number; rows_error: number }) => Promise<void>;
 }) {
   const toast = useToast();
@@ -49,7 +50,10 @@ export function ProfilesPanel({
       const headers = profileColumns(p, ctx).map((c) => c.header);
       let rows: string[][];
       if (kind === 'template') rows = templateComments(p, ctx).map((c) => [c]);
-      else rows = exportRows(p, ctx, p.entity === 'products' ? await fetchProducts(p) : []);
+      else rows = exportRows(p, ctx, {
+        products: p.entity === 'products' ? await fetchProducts(p) : undefined,
+        assets: p.entity === 'assets' ? await fetchAssets() : undefined,
+      });
       const date = new Date().toISOString().slice(0, 10);
       const fname = `${kind === 'template' ? 'plantilla-' : ''}${slug(p.name)}-${date}.csv`;
       downloadCsv(fname, toCsv(headers, rows));

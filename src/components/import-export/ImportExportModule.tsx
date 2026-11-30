@@ -16,7 +16,7 @@ import { cn } from '@/lib/utils';
 
 /** Módulo de la plataforma que hay que poder editar para importar cada entidad. */
 const WRITE_MODULE: Record<IoEntity, ModuleId> = {
-  products: 'productos', categories: 'categorias', attributes: 'atributos', attribute_options: 'atributos',
+  products: 'productos', categories: 'categorias', attributes: 'atributos', attribute_options: 'atributos', assets: 'dam',
 };
 
 export function ImportExportModule({ canWrite }: { canWrite: boolean }) {
@@ -72,7 +72,7 @@ export function ImportExportModule({ canWrite }: { canWrite: boolean }) {
             <ProfilesPanel profiles={io.profiles} ctx={ctx} canWrite={canWrite}
               onSave={io.saveProfile} onCreateMany={io.createProfiles} onDelete={io.deleteProfile}
               onImport={(p) => { setImportProfileId(p.id); setTab('import'); }}
-              fetchProducts={io.fetchProducts} logOperation={io.logOperation} />
+              fetchProducts={io.fetchProducts} fetchAssets={io.fetchAssets} logOperation={io.logOperation} />
           </div>
           <div className={cn('ie-panel', tab === 'import' && 'active')}>
             <ImportPanel profiles={importProfiles} profileId={importProfileId} onProfileChange={setImportProfileId}

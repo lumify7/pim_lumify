@@ -31,7 +31,8 @@ export type Attribute = {
   channel_ids: string[];
 };
 
-export type AttributeGroup = { id: string; name: string; sort_order: number };
+/** scope 'asset' = grupo de metadatos de activos DAM (no aparece en la ficha de producto). */
+export type AttributeGroup = { id: string; name: string; sort_order: number; scope?: string };
 export type ChannelRef = { id: string; name: string };
 
 export type AttributeInput = Omit<Attribute, 'id' | 'sort_order' | 'regulation'>;

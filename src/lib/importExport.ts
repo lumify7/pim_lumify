@@ -14,7 +14,7 @@ import type { Attribute, AttributeGroup, AttributeOption, AttributeType } from '
 import type { Category, CategoryTree } from '@/lib/categories';
 
 // ─── Tipos ──────────────────────────────────────────────────────────
-export type IoEntity = 'products' | 'categories' | 'attributes' | 'attribute_options';
+export type IoEntity = 'products' | 'categories' | 'attributes' | 'attribute_options' | 'assets';
 export type IoMode = 'upsert' | 'create' | 'update';
 export type IoUsage = 'both' | 'export' | 'import';
 
@@ -32,7 +32,7 @@ export type IoProfile = {
   config: ProfileConfig; updated_at: string;
 };
 
-export type FieldKind = 'text' | 'bool' | 'enum';
+export type FieldKind = 'text' | 'bool' | 'enum' | 'list';
 export type FieldDef = {
   key: string;            // cabecera
   label: string;
@@ -42,6 +42,7 @@ export type FieldDef = {
   locked?: boolean;       // siempre incluida (clave)
   requiredNew?: boolean;  // obligatoria al crear
   localized?: boolean;    // admite columnas @IDIOMA (van a `labels`)
+  readOnly?: boolean;     // solo se exporta; al importar se ignora
 };
 
 const BOOL_TRUE = ['si', 'sí', 'yes', 'true', '1', 's', 'y', 'x'];
@@ -97,6 +98,17 @@ export const ENTITIES: Record<IoEntity, { label: string; icon: string; descripti
       { key: 'etiqueta', label: 'Etiqueta', payload: 'label', kind: 'text', localized: true },
     ],
   },
+  assets: {
+    label: 'Activos DAM', icon: '⊡', description: 'Metadatos, productos y canales de los activos',
+    fields: [
+      { key: 'id', label: 'ID del activo', payload: 'id', kind: 'text', locked: true },
+      { key: 'nombre', label: 'Nombre', payload: 'file_name', kind: 'text' },
+      { key: 'tipo', label: 'Tipo (solo lectura)', payload: 'file_type', kind: 'text', readOnly: true },
+      { key: 'alt_text', label: 'Texto alternativo', payload: 'alt_text', kind: 'text' },
+      { key: 'productos', label: 'SKUs vinculados', payload: 'products', kind: 'list' },
+      { key: 'canales', label: 'Canales', payload: 'channels', kind: 'list' },
+    ],
+  },
 };
 
 export const MODES: { value: IoMode; label: string }[] = [
@@ -148,6 +160,9 @@ export function profileColumns(p: Pick<IoProfile, 'entity' | 'config'>, ctx: Pro
     if (!f.locked && !chosen.has(f.key)) continue;
     cols.push({ header: f.key, field: f, requiredNew: Boolean(f.requiredNew) });
     if (f.localized) extra.forEach((l) => cols.push({ header: `${f.key}@${l}`, field: f, locale: l, requiredNew: false }));
+  }
+  if (p.entity === 'assets') {
+    for (const a of profileAttributes(p, ctx.attributes)) cols.push({ header: a.code, attribute: a, requiredNew: false });
   }
   if (p.entity === 'products') {
     for (const a of profileAttributes(p, ctx.attributes)) {
@@ -273,6 +288,11 @@ export function cleanHeader(raw: string) {
 }
 
 // ─── Exportación ────────────────────────────────────────────────────
+export type ExportAsset = {
+  id: string; file_name: string; file_type: string; alt_text: string | null;
+  metadata: Record<string, Json>; skus: string[]; channels: string[];
+};
+
 export type ExportProduct = {
   id: string; sku: string; name: string; status: string; category_id: string | null;
   values: Record<string, Json>; // `${attributeId}|${locale}`
@@ -307,7 +327,8 @@ function orderedCategories(categories: Category[]) {
 }
 
 /** Filas de datos para exportar con un perfil. */
-export function exportRows(p: IoProfile, ctx: ProfileContext, products: ExportProduct[] = []): string[][] {
+export function exportRows(p: IoProfile, ctx: ProfileContext, data: { products?: ExportProduct[]; assets?: ExportAsset[] } = {}): string[][] {
+  const products = data.products ?? [];
   const cols = profileColumns(p, ctx);
   const catById = new Map(ctx.categories.map((c) => [c.id, c]));
   const treeName = (id: string) => ctx.trees.find((t) => t.id === id)?.name ?? '';
@@ -322,6 +343,20 @@ export function exportRows(p: IoProfile, ctx: ProfileContext, products: ExportPr
         case 'nombre': return prod.name;
         case 'categoria_codigo': return catById.get(prod.category_id ?? '')?.code ?? '';
         case 'estado': return prod.status;
+        default: return '';
+      }
+    }));
+  }
+  if (p.entity === 'assets') {
+    return (data.assets ?? []).map((a) => cols.map((c) => {
+      if (c.attribute) return formatCell(c.attribute, a.metadata[c.attribute.code]);
+      switch (c.field!.key) {
+        case 'id': return a.id;
+        case 'nombre': return a.file_name;
+        case 'tipo': return a.file_type;
+        case 'alt_text': return a.alt_text ?? '';
+        case 'productos': return a.skus.join('|');
+        case 'canales': return a.channels.join('|');
         default: return '';
       }
     }));
@@ -388,6 +423,7 @@ export type ParseResult = { rows: ParsedRow[]; columns: string[]; fatal: string 
 /** Clave de un registro (para saber si existe). */
 export function rowKey(entity: IoEntity, payload: Record<string, Json>) {
   if (entity === 'attribute_options') return `${payload.attribute_code ?? ''}:${payload.value ?? ''}`;
+  if (entity === 'assets') return String(payload.id ?? '');
   return String((entity === 'products' ? payload.sku : payload.code) ?? '');
 }
 
@@ -423,6 +459,7 @@ export function validateImport(
     const payload: ImportPayload = { line };
     const values: Json[] = [];
     const labels: Record<string, string> = {};
+    const metadata: Record<string, Json> = {};
 
     columns.forEach((c, ci) => (cells[c] = (cellsArr[ci] ?? '').trim()));
     defs.forEach((col, ci) => {
@@ -431,11 +468,14 @@ export function validateImport(
       if (col.attribute) {
         const r = convertCell(col.attribute, raw);
         if ('error' in r) errors.push(r.error);
+        else if (p.entity === 'assets') metadata[col.attribute.code] = r.value;
         else values.push({ code: col.attribute.code, ...(col.attribute.is_localizable ? { locale: col.locale! } : {}), value: r.value });
         return;
       }
       const f = col.field!;
+      if (f.readOnly) return;
       if (col.locale) { labels[col.locale] = raw; return; }
+      if (f.kind === 'list') { payload[f.payload] = raw.split('|').map((x) => x.trim()).filter(Boolean); return; }
       if (f.kind === 'bool') {
         const b = parseBool(raw);
         if (b === null) errors.push(`"${f.key}": usa "si" o "no" (no "${raw}")`);
@@ -448,10 +488,11 @@ export function validateImport(
     });
     if (p.entity === 'products') payload.values = values;
     if (Object.keys(labels).length) payload.labels = labels;
+    if (Object.keys(metadata).length) payload.metadata = metadata;
 
     const key = rowKey(p.entity, payload);
     const exists = ctx.existingKeys.has(key);
-    const keyLabel = p.entity === 'products' ? 'sku' : p.entity === 'attribute_options' ? 'atributo y valor' : 'codigo';
+    const keyLabel = p.entity === 'products' ? 'sku' : p.entity === 'attribute_options' ? 'atributo y valor' : p.entity === 'assets' ? 'id' : 'codigo';
     if (!key || key === ':' || key.startsWith(':') || key.endsWith(':')) errors.push(`"${keyLabel}" es obligatorio`);
     else if (seen.has(key)) errors.push(`Repetido en el archivo (también en la fila ${seen.get(key)})`);
     else seen.set(key, line);
@@ -544,6 +585,7 @@ export function profileSummary(p: IoProfile, ctx: ProfileContext) {
     parts.push(tree ? `Árbol ${tree.name}` : 'Todos los árboles');
   }
   if (p.entity === 'attributes' && p.config.group_ids?.length) parts.push(`${p.config.group_ids.length} grupo(s)`);
+  if (p.entity === 'assets') parts.push(`${profileAttributes(p, ctx.attributes).length} metadatos`);
   if (p.entity === 'attribute_options') parts.push(p.config.attribute_codes?.length ? `${p.config.attribute_codes.length} atributo(s)` : 'Todos los atributos de opciones');
   const locs = profileLocales(p, ctx);
   parts.push([ctx.primary, ...locs].join(', '));
@@ -555,10 +597,12 @@ export function defaultProfiles(ctx: ProfileContext): Omit<IoProfile, 'id' | 'up
   const extra = ctx.locales.filter((l) => l !== ctx.primary);
   return [
     { name: 'Productos · ficha completa', description: 'Todos los atributos activos', entity: 'products', usage: 'both', mode: 'upsert',
-      config: { attribute_codes: ctx.attributes.filter((a) => a.status === 'active').map((a) => a.code), locales: extra } },
+      config: { attribute_codes: ctx.attributes.filter((a) => a.status === 'active' && !ctx.groups.some((g) => g.id === a.group_id && g.scope === 'asset')).map((a) => a.code), locales: extra } },
     { name: 'Categorías', description: 'Árboles y jerarquía completa', entity: 'categories', usage: 'both', mode: 'upsert', config: {} },
     { name: 'Atributos', description: 'Definición de todos los atributos', entity: 'attributes', usage: 'both', mode: 'upsert', config: { locales: extra } },
     { name: 'Opciones de atributo', description: 'Valores de los atributos de opciones', entity: 'attribute_options', usage: 'both', mode: 'upsert', config: { locales: extra } },
+    { name: 'Activos DAM · metadatos', description: 'Metadatos, productos y canales de los activos', entity: 'assets', usage: 'both', mode: 'update',
+      config: { attribute_codes: ctx.attributes.filter((a) => a.status !== 'archived' && ctx.groups.some((g) => g.id === a.group_id && g.scope === 'asset')).map((a) => a.code) } },
   ];
 }
 

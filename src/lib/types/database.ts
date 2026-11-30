@@ -90,6 +90,46 @@ export type Database = {
           },
         ]
       }
+      asset_channels: {
+        Row: {
+          asset_id: string
+          channel_id: string
+          organization_id: string
+        }
+        Insert: {
+          asset_id: string
+          channel_id: string
+          organization_id: string
+        }
+        Update: {
+          asset_id?: string
+          channel_id?: string
+          organization_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "asset_channels_asset_id_organization_id_fkey"
+            columns: ["asset_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "assets"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "asset_channels_channel_id_organization_id_fkey"
+            columns: ["channel_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "channels"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "asset_channels_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       assets: {
         Row: {
           alt_text: string | null
@@ -97,15 +137,15 @@ export type Database = {
           file_name: string
           file_path: string
           file_type: Database["public"]["Enums"]["asset_type"]
+          height: number | null
           id: string
-          is_main: boolean
           metadata: Json
           mime_type: string | null
           organization_id: string
-          product_id: string | null
           size_bytes: number | null
-          sort_order: number
+          updated_at: string
           uploaded_by: string | null
+          width: number | null
         }
         Insert: {
           alt_text?: string | null
@@ -113,15 +153,15 @@ export type Database = {
           file_name: string
           file_path: string
           file_type: Database["public"]["Enums"]["asset_type"]
+          height?: number | null
           id?: string
-          is_main?: boolean
           metadata?: Json
           mime_type?: string | null
           organization_id: string
-          product_id?: string | null
           size_bytes?: number | null
-          sort_order?: number
+          updated_at?: string
           uploaded_by?: string | null
+          width?: number | null
         }
         Update: {
           alt_text?: string | null
@@ -129,15 +169,15 @@ export type Database = {
           file_name?: string
           file_path?: string
           file_type?: Database["public"]["Enums"]["asset_type"]
+          height?: number | null
           id?: string
-          is_main?: boolean
           metadata?: Json
           mime_type?: string | null
           organization_id?: string
-          product_id?: string | null
           size_bytes?: number | null
-          sort_order?: number
+          updated_at?: string
           uploaded_by?: string | null
+          width?: number | null
         }
         Relationships: [
           {
@@ -146,13 +186,6 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "organizations"
             referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "assets_product_id_organization_id_fkey"
-            columns: ["product_id", "organization_id"]
-            isOneToOne: false
-            referencedRelation: "products"
-            referencedColumns: ["id", "organization_id"]
           },
         ]
       }
@@ -202,6 +235,7 @@ export type Database = {
           id: string
           name: string
           organization_id: string
+          scope: string
           sort_order: number
         }
         Insert: {
@@ -209,6 +243,7 @@ export type Database = {
           id?: string
           name: string
           organization_id: string
+          scope?: string
           sort_order?: number
         }
         Update: {
@@ -216,6 +251,7 @@ export type Database = {
           id?: string
           name?: string
           organization_id?: string
+          scope?: string
           sort_order?: number
         }
         Relationships: [
@@ -864,6 +900,55 @@ export type Database = {
         }
         Relationships: []
       }
+      product_assets: {
+        Row: {
+          asset_id: string
+          created_at: string
+          is_main: boolean
+          organization_id: string
+          product_id: string
+          sort_order: number
+        }
+        Insert: {
+          asset_id: string
+          created_at?: string
+          is_main?: boolean
+          organization_id: string
+          product_id: string
+          sort_order?: number
+        }
+        Update: {
+          asset_id?: string
+          created_at?: string
+          is_main?: boolean
+          organization_id?: string
+          product_id?: string
+          sort_order?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_assets_asset_id_organization_id_fkey"
+            columns: ["asset_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "assets"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "product_assets_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_assets_product_id_organization_id_fkey"
+            columns: ["product_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id", "organization_id"]
+          },
+        ]
+      }
       product_attributes: {
         Row: {
           attribute_id: string
@@ -1411,7 +1496,9 @@ export type Database = {
         }[]
       }
       compliance_overview: { Args: never; Returns: Json }
+      dam_stats: { Args: never; Returns: Json }
       dashboard_metrics: { Args: never; Returns: Json }
+      import_assets: { Args: { p_mode?: string; p_rows: Json }; Returns: Json }
       import_attribute_options: {
         Args: { p_mode?: string; p_rows: Json }
         Returns: Json
@@ -1449,6 +1536,10 @@ export type Database = {
           updated_at: string
         }[]
       }
+      set_main_asset: {
+        Args: { p_asset: string; p_product: string }
+        Returns: undefined
+      }
       touch_last_access: { Args: never; Returns: undefined }
     }
     Enums: {
@@ -1480,7 +1571,12 @@ export type Database = {
       compliance_check: "fields" | "banned_terms" | "manual"
       invitation_status: "pending" | "accepted" | "revoked" | "expired"
       invoice_status: "draft" | "open" | "paid" | "void" | "uncollectible"
-      io_entity: "products" | "categories" | "attributes" | "attribute_options"
+      io_entity:
+        | "products"
+        | "categories"
+        | "attributes"
+        | "attribute_options"
+        | "assets"
       io_status: "processing" | "completed" | "completed_with_errors" | "failed"
       io_type: "import" | "export" | "template"
       io_usage: "both" | "export" | "import"
@@ -1667,7 +1763,13 @@ export const Constants = {
       compliance_check: ["fields", "banned_terms", "manual"],
       invitation_status: ["pending", "accepted", "revoked", "expired"],
       invoice_status: ["draft", "open", "paid", "void", "uncollectible"],
-      io_entity: ["products", "categories", "attributes", "attribute_options"],
+      io_entity: [
+        "products",
+        "categories",
+        "attributes",
+        "attribute_options",
+        "assets",
+      ],
       io_status: ["processing", "completed", "completed_with_errors", "failed"],
       io_type: ["import", "export", "template"],
       io_usage: ["both", "export", "import"],

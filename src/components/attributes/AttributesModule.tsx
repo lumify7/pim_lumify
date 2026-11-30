@@ -40,6 +40,7 @@ export function AttributesModule({ canWrite }: { canWrite: boolean }) {
   const [groupsHidden, setGroupsHidden] = useState(false);
   const [newGroupOpen, setNewGroupOpen] = useState(false);
   const [newGroupName, setNewGroupName] = useState('');
+  const [newGroupDam, setNewGroupDam] = useState(false);
 
   const [editing, setEditing] = useState<Attribute | null>(null);
   const [formOpen, setFormOpen] = useState(false);
@@ -116,10 +117,11 @@ export function AttributesModule({ canWrite }: { canWrite: boolean }) {
       toast('Grupo duplicado', `Ya existe un grupo llamado "${name}".`, 'error');
       return;
     }
-    const err = await createGroup(name);
+    const err = await createGroup(name, newGroupDam ? 'asset' : 'product');
     if (err) return toast('No se ha podido crear el grupo', err, 'error');
     toast('Grupo creado', `"${name}" ya está disponible.`);
     setNewGroupName('');
+    setNewGroupDam(false);
     setNewGroupOpen(false);
   }
 
@@ -181,6 +183,7 @@ export function AttributesModule({ canWrite }: { canWrite: boolean }) {
             <div className="group-pill-wrap" key={g.id}>
               <button className={cn('group-pill', groupFilter === g.id && 'active')} onClick={() => setGroupFilter(g.id)}>
                 <span className="group-name">{g.name}</span>
+                {g.scope === 'asset' && <span className="attr-tag" title="Metadatos de activos DAM: no aparecen en la ficha de producto" style={{ fontSize: 9, padding: '0 5px' }}>DAM</span>}
                 <span className="group-count">{countByGroup(g.id)}</span>
               </button>
               {canWrite && (
@@ -204,6 +207,9 @@ export function AttributesModule({ canWrite }: { canWrite: boolean }) {
               <input className="new-group-input" placeholder="Nombre del grupo…" maxLength={40} value={newGroupName}
                 onChange={(e) => setNewGroupName(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter') handleCreateGroup(); if (e.key === 'Escape') setNewGroupOpen(false); }} />
+              <label className="mf-checkbox" style={{ fontSize: 11, margin: '6px 0' }} title="Sus atributos serán metadatos de los activos del DAM y no aparecerán en la ficha de producto">
+                <input type="checkbox" checked={newGroupDam} onChange={(e) => setNewGroupDam(e.target.checked)} /> Metadatos DAM
+              </label>
               <div className="new-group-actions">
                 <button className="mini-btn-confirm" onClick={handleCreateGroup}>Crear</button>
                 <button className="mini-btn-cancel" onClick={() => { setNewGroupOpen(false); setNewGroupName(''); }}>✕</button>

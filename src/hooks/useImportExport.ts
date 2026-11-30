@@ -8,7 +8,7 @@ import { toLabels, type Attribute, type AttributeGroup, type AttributeOption } f
 import type { Category, CategoryTree } from '@/lib/categories';
 import {
   chunk, scopeCategoryIds,
-  type ExportProduct, type ImportPayload, type IoEntity, type IoMode, type IoProfile, type ProfileConfig,
+  type ExportAsset, type ExportProduct, type ImportPayload, type IoEntity, type IoMode, type IoProfile, type ProfileConfig,
 } from '@/lib/importExport';
 
 export type IoLog = {
@@ -24,11 +24,12 @@ export type ProfileInput = Omit<IoProfile, 'id' | 'updated_at'>;
 
 const PAGE = 1000;
 const BATCH = 200;
-const RPC: Record<IoEntity, 'import_products' | 'import_categories' | 'import_attributes' | 'import_attribute_options'> = {
+const RPC: Record<IoEntity, 'import_products' | 'import_categories' | 'import_attributes' | 'import_attribute_options' | 'import_assets'> = {
   products: 'import_products',
   categories: 'import_categories',
   attributes: 'import_attributes',
   attribute_options: 'import_attribute_options',
+  assets: 'import_assets',
 };
 
 function friendly(e: { code?: string; message: string }) {
@@ -80,7 +81,7 @@ export function useImportExport() {
       supabase.from('category_trees').select('id, name').eq('organization_id', orgId).order('name'),
       supabase.from('categories').select('id, tree_id, parent_id, code, name, description, level, status, sort_order')
         .eq('organization_id', orgId).order('sort_order').order('name'),
-      supabase.from('attribute_groups').select('id, name, sort_order').eq('organization_id', orgId).order('sort_order'),
+      supabase.from('attribute_groups').select('id, name, sort_order, scope').eq('organization_id', orgId).order('sort_order'),
       supabase.from('attributes')
         .select('id, code, name, labels, description, type, level, status, group_id, is_required, is_filterable, is_pdp_visible, is_exportable, is_localizable, all_channels, options, regulation, sort_order')
         .eq('organization_id', orgId).order('sort_order').order('name'),
@@ -157,6 +158,10 @@ export function useImportExport() {
     }
     if (entity === 'categories') return new Set(categories.map((c) => c.code));
     if (entity === 'attributes') return new Set(attributes.map((a) => a.code));
+    if (entity === 'assets') {
+      const rows = await paged((f, t) => supabase.from('assets').select('id').eq('organization_id', orgId).order('id').range(f, t));
+      return new Set(rows.map((r) => r.id));
+    }
     return new Set(attributes.flatMap((a) => a.options.map((o) => `${a.code}:${o.value}`)));
   }
 
@@ -188,6 +193,26 @@ export function useImportExport() {
     return products.sort((a, b) => a.sku.localeCompare(b.sku));
   }
 
+  /** Activos con sus SKUs y canales, para exportar metadatos. */
+  async function fetchAssets(): Promise<ExportAsset[]> {
+    const [rows, links, chans, achs] = await Promise.all([
+      paged((f, t) => supabase.from('assets').select('id, file_name, file_type, alt_text, metadata').eq('organization_id', orgId).order('created_at').range(f, t)),
+      paged((f, t) => supabase.from('product_assets').select('asset_id, products(sku)').eq('organization_id', orgId).order('asset_id').order('product_id').range(f, t)),
+      supabase.from('channels').select('id, name').eq('organization_id', orgId),
+      paged((f, t) => supabase.from('asset_channels').select('asset_id, channel_id').eq('organization_id', orgId).order('asset_id').order('channel_id').range(f, t)),
+    ]);
+    const skus = new Map<string, string[]>();
+    (links as unknown as { asset_id: string; products: { sku: string } | null }[]).forEach((l) => {
+      if (l.products) skus.set(l.asset_id, [...(skus.get(l.asset_id) ?? []), l.products.sku]);
+    });
+    const chName = new Map((chans.data ?? []).map((c) => [c.id, c.name]));
+    const chs = new Map<string, string[]>();
+    achs.forEach((c) => chs.set(c.asset_id, [...(chs.get(c.asset_id) ?? []), chName.get(c.channel_id) ?? '']));
+    return rows.map((a) => ({
+      ...a, metadata: (a.metadata ?? {}) as Record<string, Json>, skus: skus.get(a.id) ?? [], channels: chs.get(a.id) ?? [],
+    }));
+  }
+
   async function logOperation(entry: {
     type: IoLog['type']; entity: IoEntity; profile_id: string | null; file_name: string; status: IoLog['status'];
     rows_processed: number; rows_ok: number; rows_error: number; errors?: Json;
@@ -215,6 +240,6 @@ export function useImportExport() {
   return {
     profiles, trees, categories, groups, attributes, logs, loading, error,
     saveProfile, createProfiles, deleteProfile,
-    fetchExistingKeys, fetchProducts, logOperation, importRows,
+    fetchExistingKeys, fetchProducts, fetchAssets, logOperation, importRows,
   };
 }

@@ -48,6 +48,8 @@ Las migraciones están en `supabase/migrations/` y se aplican en orden:
 | `…0011_locales_and_labels.sql` | Traducción de etiquetas de atributos/opciones y validación de idiomas configurados |
 | `…0012_import_products.sql` | Importación de productos por lotes con validación fila a fila |
 | `…0013_io_profiles.sql` | Perfiles de import/export e importadores de productos, categorías, atributos y opciones |
+| `…0014_dam_module.sql` | DAM: activos en varios productos, imagen principal, canales, grupos de metadatos DAM |
+| `…0015_io_assets.sql` | Import/Export de metadatos de activos |
 
 Para aplicarlas con la CLI de Supabase:
 
@@ -128,7 +130,7 @@ npx supabase gen types typescript --project-id TU_PROJECT_REF > src/lib/types/da
 | 5 | Productos + compliance | ✅ |
 | — | Configuración → Idiomas | ✅ (el resto de Configuración llega con el módulo 10) |
 | 6 | Import / Export CSV con perfiles | ✅ |
-| 7 | DAM | Pendiente (bucket y políticas ya creados) |
+| 7 | DAM (Supabase Storage) | ✅ |
 | 8 | Canales | Pendiente |
 | 9 | Workflows | Pendiente |
 | 10 | Usuarios y roles | Pendiente |
