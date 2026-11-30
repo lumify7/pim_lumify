@@ -128,6 +128,13 @@ supabase functions deploy channel-sync
 - Los cambios en productos publicados se marcan para sincronizar; despublicar lo deja como borrador en la tienda.
 - Las imágenes se envían al crear el producto mediante URLs firmadas de 7 días.
 
+## Próximos conectores
+
+1. **Mirakl** (prioritario): un solo conector para los marketplaces que usan Mirakl (El Corte Inglés, Carrefour, MediaMarkt, Leroy Merlin, Fnac, Decathlon…). Cada marketplace tiene su URL y su clave de vendedor; los productos se adaptan a la jerarquía y atributos de cada operador (API H11/PM11/VL11) y se envían con la importación de productos (P41) y de ofertas (OF24).
+2. Amazon (SP-API), Zalando (zDirect), Miravia y Adobe Commerce.
+
+Mientras tanto, esos canales funcionan con el feed.
+
 ## Despliegue en Vercel
 
 1. Importa el repositorio en Vercel (framework: Next.js; no hace falta cambiar comandos).
