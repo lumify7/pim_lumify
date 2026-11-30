@@ -46,6 +46,7 @@ Las migraciones están en `supabase/migrations/` y se aplican en orden:
 | `…0009_categories_module.sql` | Mover ramas entre árboles, conteo de productos por categoría |
 | `…0010_products_module.sql` | Score de calidad, historial, bloqueo de publicación, listado y resumen de compliance |
 | `…0011_locales_and_labels.sql` | Traducción de etiquetas de atributos/opciones y validación de idiomas configurados |
+| `…0012_import_products.sql` | Importación de productos por lotes con validación fila a fila |
 
 Para aplicarlas con la CLI de Supabase:
 
@@ -125,7 +126,7 @@ npx supabase gen types typescript --project-id TU_PROJECT_REF > src/lib/types/da
 | 4 | Categorías | ✅ |
 | 5 | Productos + compliance | ✅ |
 | — | Configuración → Idiomas | ✅ (el resto de Configuración llega con el módulo 10) |
-| 6 | Import / Export CSV | Pendiente |
+| 6 | Import / Export CSV | ✅ |
 | 7 | DAM | Pendiente (bucket y políticas ya creados) |
 | 8 | Canales | Pendiente |
 | 9 | Workflows | Pendiente |

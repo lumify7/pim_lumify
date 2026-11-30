@@ -1352,6 +1352,7 @@ export type Database = {
       }
       compliance_overview: { Args: never; Returns: Json }
       dashboard_metrics: { Args: never; Returns: Json }
+      import_products: { Args: { p_rows: Json }; Returns: Json }
       is_platform_admin: { Args: never; Returns: boolean }
       product_list: {
         Args: { p_locale?: string }
