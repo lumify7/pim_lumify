@@ -7,6 +7,7 @@ import { useToast } from '@/hooks/useToast';
 import { LocaleSwitcher } from '@/components/products/LocaleSwitcher';
 import { ProductAssetsTab } from '@/components/products/ProductAssetsTab';
 import { ProductChannelsTab } from '@/components/products/ProductChannelsTab';
+import { ProductWorkflowsTab } from '@/components/products/ProductWorkflowsTab';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { orgLocales } from '@/lib/locales';
@@ -240,6 +241,7 @@ export function ProductEditor({
           ))}
           <button className={cn('pdp-editor-tab', tab === 'dam' && 'active')} onClick={() => setTab('dam')}>Activos DAM</button>
           <button className={cn('pdp-editor-tab', tab === 'canales' && 'active')} onClick={() => setTab('canales')}>Canales</button>
+          <button className={cn('pdp-editor-tab', tab === 'workflows' && 'active')} onClick={() => setTab('workflows')}>Workflows</button>
           <button className={cn('pdp-editor-tab', tab === 'compliance' && 'active')} onClick={() => setTab('compliance')}>
             ⚖️ Compliance
             {score < 80 && (
@@ -328,6 +330,8 @@ export function ProductEditor({
           ) : tab === 'canales' ? (
             <ProductChannelsTab productId={product.id} publishable={compliance?.is_publishable ?? true}
               canWrite={perms.canWrite('canales')} onChanged={onChanged} />
+          ) : tab === 'workflows' ? (
+            <ProductWorkflowsTab product={{ id: product.id, sku: product.sku, name: product.name }} canStart={perms.canWrite('workflows')} />
           ) : tab === 'compliance' ? (
             <>
               <div className={cn('compliance-banner', score >= 80 ? 'pass' : score >= 50 ? 'warn' : 'fail')}>

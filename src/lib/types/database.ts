@@ -1408,8 +1408,10 @@ export type Database = {
           action: Database["public"]["Enums"]["workflow_action"]
           comment: string | null
           created_at: string
+          from_stage: string | null
           id: string
           organization_id: string
+          to_stage: string | null
           user_id: string | null
           workflow_id: string
         }
@@ -1417,8 +1419,10 @@ export type Database = {
           action: Database["public"]["Enums"]["workflow_action"]
           comment?: string | null
           created_at?: string
+          from_stage?: string | null
           id?: string
           organization_id: string
+          to_stage?: string | null
           user_id?: string | null
           workflow_id: string
         }
@@ -1426,8 +1430,10 @@ export type Database = {
           action?: Database["public"]["Enums"]["workflow_action"]
           comment?: string | null
           created_at?: string
+          from_stage?: string | null
           id?: string
           organization_id?: string
+          to_stage?: string | null
           user_id?: string | null
           workflow_id?: string
         }
@@ -1448,9 +1454,64 @@ export type Database = {
           },
         ]
       }
+      workflow_templates: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          default_priority: Database["public"]["Enums"]["workflow_priority"]
+          description: string | null
+          id: string
+          is_active: boolean
+          name: string
+          on_complete: string
+          organization_id: string
+          stages: Json
+          trigger: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          default_priority?: Database["public"]["Enums"]["workflow_priority"]
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          name: string
+          on_complete?: string
+          organization_id: string
+          stages: Json
+          trigger?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          default_priority?: Database["public"]["Enums"]["workflow_priority"]
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          name?: string
+          on_complete?: string
+          organization_id?: string
+          stages?: Json
+          trigger?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workflow_templates_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       workflows: {
         Row: {
+          assigned_role: string | null
           assigned_to: string | null
+          completed_at: string | null
           created_at: string
           created_by: string | null
           current_stage: string | null
@@ -1458,14 +1519,21 @@ export type Database = {
           due_date: string | null
           id: string
           name: string
+          on_complete: string
           organization_id: string
           priority: Database["public"]["Enums"]["workflow_priority"]
           product_id: string | null
+          stage_due_at: string | null
+          stage_index: number
+          stages: Json
           status: Database["public"]["Enums"]["workflow_status"]
+          template_id: string | null
           updated_at: string
         }
         Insert: {
+          assigned_role?: string | null
           assigned_to?: string | null
+          completed_at?: string | null
           created_at?: string
           created_by?: string | null
           current_stage?: string | null
@@ -1473,14 +1541,21 @@ export type Database = {
           due_date?: string | null
           id?: string
           name: string
+          on_complete?: string
           organization_id: string
           priority?: Database["public"]["Enums"]["workflow_priority"]
           product_id?: string | null
+          stage_due_at?: string | null
+          stage_index?: number
+          stages?: Json
           status?: Database["public"]["Enums"]["workflow_status"]
+          template_id?: string | null
           updated_at?: string
         }
         Update: {
+          assigned_role?: string | null
           assigned_to?: string | null
+          completed_at?: string | null
           created_at?: string
           created_by?: string | null
           current_stage?: string | null
@@ -1488,13 +1563,25 @@ export type Database = {
           due_date?: string | null
           id?: string
           name?: string
+          on_complete?: string
           organization_id?: string
           priority?: Database["public"]["Enums"]["workflow_priority"]
           product_id?: string | null
+          stage_due_at?: string | null
+          stage_index?: number
+          stages?: Json
           status?: Database["public"]["Enums"]["workflow_status"]
+          template_id?: string | null
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "workflows_assigned_role_fkey"
+            columns: ["assigned_role"]
+            isOneToOne: false
+            referencedRelation: "roles"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "workflows_assigned_to_organization_id_fkey"
             columns: ["assigned_to", "organization_id"]
@@ -1514,6 +1601,13 @@ export type Database = {
             columns: ["product_id", "organization_id"]
             isOneToOne: false
             referencedRelation: "products"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "workflows_template_id_organization_id_fkey"
+            columns: ["template_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "workflow_templates"
             referencedColumns: ["id", "organization_id"]
           },
         ]
@@ -1587,6 +1681,7 @@ export type Database = {
       compliance_overview: { Args: never; Returns: Json }
       dam_stats: { Args: never; Returns: Json }
       dashboard_metrics: { Args: never; Returns: Json }
+      delete_workflow: { Args: { p_workflow: string }; Returns: undefined }
       import_assets: { Args: { p_mode?: string; p_rows: Json }; Returns: Json }
       import_attribute_options: {
         Args: { p_mode?: string; p_rows: Json }
@@ -1638,7 +1733,27 @@ export type Database = {
         Args: { p_asset: string; p_product: string }
         Returns: undefined
       }
+      start_workflow: {
+        Args: {
+          p_comment?: string
+          p_due?: string
+          p_priority?: Database["public"]["Enums"]["workflow_priority"]
+          p_product: string
+          p_template: string
+        }
+        Returns: string
+      }
       touch_last_access: { Args: never; Returns: undefined }
+      workflow_action: {
+        Args: {
+          p_action: string
+          p_comment?: string
+          p_user?: string
+          p_workflow: string
+        }
+        Returns: Json
+      }
+      workflow_stats: { Args: never; Returns: Json }
     }
     Enums: {
       asset_type: "image" | "video" | "pdf" | "doc"
