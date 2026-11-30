@@ -4,6 +4,7 @@ import { canRead, canWrite } from '@/lib/permissions';
 import { ModulePageHeader } from '@/components/layout/ModulePageHeader';
 import { AccessBlocked } from '@/components/layout/AccessBlocked';
 import { LocalesSettings } from '@/components/settings/LocalesSettings';
+import { CompanySettings } from '@/components/settings/CompanySettings';
 
 export const metadata: Metadata = { title: 'Configuración' };
 
@@ -15,12 +16,13 @@ export default async function SettingsPage() {
   if (!canRead(perms, 'configuracion', user.isPlatformAdmin)) {
     return <div className="page"><ModulePageHeader {...HEADER} /><AccessBlocked /></div>;
   }
+  const write = canWrite(perms, 'configuracion', user.isPlatformAdmin);
   return (
     <div className="page">
       <ModulePageHeader {...HEADER} subtitle={`Ajustes de ${user.organization.name}`} />
-      <LocalesSettings canWrite={canWrite(perms, 'configuracion', user.isPlatformAdmin)} />
-      <div className="activity-time" style={{ marginTop: 16 }}>
-        Los datos de empresa, usuarios y roles se configurarán aquí con el módulo 10.
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))', gap: 20, alignItems: 'start' }}>
+        <CompanySettings canWrite={write} />
+        <LocalesSettings canWrite={write} />
       </div>
     </div>
   );

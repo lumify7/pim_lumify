@@ -53,6 +53,7 @@ Las migraciones están en `supabase/migrations/` y se aplican en orden:
 | `…0016_channels_module.sql` | Canales: credenciales en Vault, feed con token, publicación y despublicación automática |
 | `…0017_channel_connectors.sql` | Conectores Shopify / WooCommerce / PrestaShop: cola de sincronización y funciones solo para el servidor |
 | `…0018_workflows_module.sql` | Workflows: plantillas con etapas, acciones con reglas y permisos, inicio automático |
+| `…0019_users_roles.sql` | Usuarios y roles: roles personalizados, invitaciones, protección «siempre un administrador», perfil y resumen |
 
 Para aplicarlas con la CLI de Supabase:
 
@@ -136,6 +137,18 @@ supabase functions deploy channel-sync
 
 Mientras tanto, esos canales funcionan con el feed.
 
+## Invitaciones de usuarios
+
+La Edge Function `supabase/functions/user-admin` invita, reenvía y elimina usuarios (usa la Auth Admin API):
+
+```bash
+supabase functions deploy user-admin
+```
+
+- **Copiar enlace**: genera un enlace de un solo uso que se envía por cualquier medio (sin límite de emails).
+- **Enviar por email**: usa el correo de Supabase; sin SMTP propio el límite es de unos 2 emails por hora.
+- En Supabase → Authentication → URL Configuration, añade a *Redirect URLs* `http://localhost:3000/**` y tu dominio de producción (`https://tu-dominio/**`).
+
 ## Despliegue en Vercel
 
 1. Importa el repositorio en Vercel (framework: Next.js; no hace falta cambiar comandos).
@@ -175,6 +188,6 @@ npx supabase gen types typescript --project-id TU_PROJECT_REF > src/lib/types/da
 | 7 | DAM (Supabase Storage) | ✅ |
 | 8 | Canales (CRUD + publicación + feed) | ✅ |
 | 9 | Workflows | ✅ |
-| 10 | Usuarios y roles | Pendiente |
+| 10 | Usuarios, roles y configuración | ✅ |
 | — | Panel de superadmin (empresas, planes, pagos) | Pendiente |
 | — | Mapping, GDSN | Próximamente |

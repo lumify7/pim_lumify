@@ -53,11 +53,13 @@ export function Sidebar() {
 
       <div className="sidebar-footer">
         <div className="user-chip">
-          <div className="user-avatar">{initials(display)}</div>
-          <div className="user-info">
-            <div className="user-name">{display}</div>
-            <div className="user-role">{user.role.name}</div>
-          </div>
+          <Link href="/perfil" title="Mi perfil" style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1, minWidth: 0, color: 'inherit', textDecoration: 'none' }}>
+            <div className="user-avatar">{initials(display)}</div>
+            <div className="user-info">
+              <div className="user-name">{display}</div>
+              <div className="user-role">{user.role.name}</div>
+            </div>
+          </Link>
           <form action="/auth/signout" method="post">
             <button className="logout-btn" type="submit" title="Cerrar sesión" aria-label="Cerrar sesión">✕</button>
           </form>

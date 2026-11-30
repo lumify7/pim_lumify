@@ -1624,6 +1624,7 @@ export type Database = {
           products: number
         }[]
       }
+      can_manage_user: { Args: { p_user: string }; Returns: Json }
       can_sync_channel: { Args: { p_channel: string }; Returns: boolean }
       category_product_counts: {
         Args: never
@@ -1679,6 +1680,10 @@ export type Database = {
         Returns: undefined
       }
       compliance_overview: { Args: never; Returns: Json }
+      create_invitation: {
+        Args: { p_email: string; p_full_name: string; p_role: string }
+        Returns: string
+      }
       dam_stats: { Args: never; Returns: Json }
       dashboard_metrics: { Args: never; Returns: Json }
       delete_workflow: { Args: { p_workflow: string }; Returns: undefined }
@@ -1700,6 +1705,7 @@ export type Database = {
         Returns: Json
       }
       is_platform_admin: { Args: never; Returns: boolean }
+      org_summary: { Args: never; Returns: Json }
       product_list: {
         Args: { p_locale?: string }
         Returns: {
@@ -1744,6 +1750,7 @@ export type Database = {
         Returns: string
       }
       touch_last_access: { Args: never; Returns: undefined }
+      update_my_profile: { Args: { p_full_name: string }; Returns: undefined }
       workflow_action: {
         Args: {
           p_action: string

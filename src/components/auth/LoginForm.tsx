@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { authErrorMessage } from '@/lib/utils';
@@ -13,6 +13,14 @@ export function LoginForm() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(params.get('error'));
   const [loading, setLoading] = useState(false);
+
+  // Si una invitación por email aterriza aquí (URL de redirección no permitida en
+  // Supabase), se reenvía a /auth/confirm conservando la sesión del fragmento.
+  useEffect(() => {
+    if (window.location.hash.includes('access_token=') || window.location.hash.includes('error_description=')) {
+      window.location.replace(`/auth/confirm${window.location.hash}`);
+    }
+  }, []);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
