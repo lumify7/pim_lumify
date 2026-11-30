@@ -4,11 +4,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import type { Channel, ChannelInput } from '@/lib/channels';
+import type { Json } from '@/lib/types/database';
 
-export type ChannelStats = { published: number; unpublished: number; errors: number; attributes: number };
+export type ChannelStats = { published: number; unpublished: number; errors: number; attributes: number; pending: number };
+export type SyncSummary = { processed: number; ok: number; failed: number; remaining: number; results: { sku: string; ok: boolean; message?: string }[] };
 export type PublishResult = { id: string; sku: string; ok: boolean; message?: string };
 
-const SELECT = 'id, name, type, connector, endpoint_url, description, locales, status, last_sync_at, api_key_hint, feed_enabled, feed_token_hint, feed_format, only_published, created_at';
+const SELECT = 'id, name, type, connector, endpoint_url, description, locales, status, last_sync_at, api_key_hint, feed_enabled, feed_token_hint, feed_format, only_published, created_at, connector_kind, settings';
 
 export function friendlyChannelError(e: { code?: string; message: string }) {
   if (e.code === '23505') return 'Ya existe un canal con ese nombre.';
@@ -26,17 +28,20 @@ export function useChannels() {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const [chs, st] = await Promise.all([
+    const [chs, st, pend] = await Promise.all([
       supabase.from('channels').select(SELECT).eq('organization_id', orgId).order('name'),
       supabase.rpc('channel_stats'),
+      supabase.rpc('channel_sync_pending'),
     ]);
+    const pending = new Map((pend.data ?? []).map((p) => [p.channel_id, Number(p.pending)]));
     if (chs.error) setError(friendlyChannelError(chs.error));
     else {
-      setChannels((chs.data ?? []) as Channel[]);
+      setChannels((chs.data ?? []) as unknown as Channel[]);
       setError(null);
     }
     setStats(Object.fromEntries((st.data ?? []).map((s) => [s.channel_id, {
       published: Number(s.published), unpublished: Number(s.unpublished), errors: Number(s.errors), attributes: Number(s.attributes),
+      pending: pending.get(s.channel_id) ?? 0,
     }])));
     setLoading(false);
   }, [supabase, orgId]);
@@ -49,6 +54,7 @@ export function useChannels() {
   async function saveChannel(input: ChannelInput, id: string | null, credentials?: { apiKey: string; apiSecret: string }) {
     const row = {
       ...input,
+      settings: input.settings as unknown as Json,
       connector: input.connector?.trim() || null,
       endpoint_url: input.endpoint_url?.trim() || null,
       description: input.description?.trim() || null,
@@ -103,13 +109,60 @@ export function useChannels() {
     return out;
   }
 
+  /** Llama a la Edge Function de sincronización (solo servidor accede a las credenciales). */
+  async function invokeSync(channelId: string, action: 'test' | 'sync') {
+    const { data, error } = await supabase.functions.invoke('channel-sync', { body: { channel_id: channelId, action } });
+    if (error) {
+      let msg = error.message;
+      try {
+        const body = await (error as { context?: Response }).context?.json();
+        if (body?.error) msg = body.error;
+      } catch { /* sin cuerpo */ }
+      throw new Error(msg);
+    }
+    return data;
+  }
+
+  async function testConnection(channelId: string): Promise<{ ok: boolean; message: string }> {
+    try {
+      const res = await invokeSync(channelId, 'test');
+      return { ok: Boolean(res?.ok), message: res?.message ?? '' };
+    } catch (e) {
+      return { ok: false, message: (e as Error).message };
+    } finally {
+      await load();
+    }
+  }
+
+  /** Sincroniza todo lo pendiente en lotes; `onProgress` recibe el acumulado. */
+  async function syncChannel(channelId: string, onProgress?: (s: SyncSummary) => void): Promise<SyncSummary & { error?: string }> {
+    const total: SyncSummary = { processed: 0, ok: 0, failed: 0, remaining: 0, results: [] };
+    try {
+      for (let i = 0; i < 200; i++) {
+        const res = await invokeSync(channelId, 'sync') as SyncSummary;
+        total.processed += res.processed;
+        total.ok += res.ok;
+        total.failed += res.failed;
+        total.remaining = res.remaining;
+        total.results.push(...res.results);
+        onProgress?.({ ...total });
+        if (!res.processed || !res.remaining) break;
+      }
+      return total;
+    } catch (e) {
+      return { ...total, error: (e as Error).message };
+    } finally {
+      await load();
+    }
+  }
+
   /** Productos publicados en un canal (para el detalle). */
   async function channelProducts(channelId: string) {
     const { data } = await supabase.from('product_channel_publish')
-      .select('status, published_at, error_message, updated_at, products(id, sku, name, status)')
+      .select('status, published_at, error_message, updated_at, external_url, needs_sync, products(id, sku, name, status)')
       .eq('channel_id', channelId).order('updated_at', { ascending: false }).limit(500);
-    return (data ?? []).flatMap((r) => (r.products ? [{ ...r.products, publish_status: r.status, published_at: r.published_at, error_message: r.error_message, updated_at: r.updated_at }] : []));
+    return (data ?? []).flatMap((r) => (r.products ? [{ ...r.products, publish_status: r.status, published_at: r.published_at, error_message: r.error_message, updated_at: r.updated_at, external_url: r.external_url, needs_sync: r.needs_sync }] : []));
   }
 
-  return { channels, stats, loading, error, reload: load, saveChannel, clearCredentials, rotateFeedToken, deleteChannel, publish, channelProducts };
+  return { channels, stats, loading, error, reload: load, saveChannel, clearCredentials, rotateFeedToken, deleteChannel, publish, channelProducts, testConnection, syncChannel };
 }

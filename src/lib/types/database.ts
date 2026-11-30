@@ -451,6 +451,7 @@ export type Database = {
         Row: {
           api_key_hint: string | null
           connector: string | null
+          connector_kind: string
           created_at: string
           description: string | null
           endpoint_url: string | null
@@ -465,6 +466,7 @@ export type Database = {
           only_published: boolean
           organization_id: string
           secret_id: string | null
+          settings: Json
           status: Database["public"]["Enums"]["channel_status"]
           type: Database["public"]["Enums"]["channel_type"]
           updated_at: string
@@ -472,6 +474,7 @@ export type Database = {
         Insert: {
           api_key_hint?: string | null
           connector?: string | null
+          connector_kind?: string
           created_at?: string
           description?: string | null
           endpoint_url?: string | null
@@ -486,6 +489,7 @@ export type Database = {
           only_published?: boolean
           organization_id: string
           secret_id?: string | null
+          settings?: Json
           status?: Database["public"]["Enums"]["channel_status"]
           type?: Database["public"]["Enums"]["channel_type"]
           updated_at?: string
@@ -493,6 +497,7 @@ export type Database = {
         Update: {
           api_key_hint?: string | null
           connector?: string | null
+          connector_kind?: string
           created_at?: string
           description?: string | null
           endpoint_url?: string | null
@@ -507,6 +512,7 @@ export type Database = {
           only_published?: boolean
           organization_id?: string
           secret_id?: string | null
+          settings?: Json
           status?: Database["public"]["Enums"]["channel_status"]
           type?: Database["public"]["Enums"]["channel_type"]
           updated_at?: string
@@ -1029,28 +1035,40 @@ export type Database = {
         Row: {
           channel_id: string
           error_message: string | null
+          external_id: string | null
+          external_url: string | null
+          needs_sync: boolean
           organization_id: string
           product_id: string
           published_at: string | null
           status: Database["public"]["Enums"]["publish_status"]
+          synced_at: string | null
           updated_at: string
         }
         Insert: {
           channel_id: string
           error_message?: string | null
+          external_id?: string | null
+          external_url?: string | null
+          needs_sync?: boolean
           organization_id: string
           product_id: string
           published_at?: string | null
           status?: Database["public"]["Enums"]["publish_status"]
+          synced_at?: string | null
           updated_at?: string
         }
         Update: {
           channel_id?: string
           error_message?: string | null
+          external_id?: string | null
+          external_url?: string | null
+          needs_sync?: boolean
           organization_id?: string
           product_id?: string
           published_at?: string | null
           status?: Database["public"]["Enums"]["publish_status"]
+          synced_at?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -1512,6 +1530,7 @@ export type Database = {
           products: number
         }[]
       }
+      can_sync_channel: { Args: { p_channel: string }; Returns: boolean }
       category_product_counts: {
         Args: never
         Returns: {
@@ -1519,10 +1538,15 @@ export type Database = {
           products: number
         }[]
       }
+      channel_connection_result: {
+        Args: { p_channel: string; p_ok: boolean; p_synced?: boolean }
+        Returns: undefined
+      }
       channel_feed: {
         Args: { p_channel: string; p_token: string }
         Returns: Json
       }
+      channel_secret_for_sync: { Args: { p_channel: string }; Returns: Json }
       channel_stats: {
         Args: never
         Returns: {
@@ -1532,6 +1556,29 @@ export type Database = {
           published: number
           unpublished: number
         }[]
+      }
+      channel_sync_payload: {
+        Args: { p_channel: string; p_limit?: number }
+        Returns: Json
+      }
+      channel_sync_pending: {
+        Args: never
+        Returns: {
+          channel_id: string
+          errors: number
+          pending: number
+        }[]
+      }
+      channel_sync_result: {
+        Args: {
+          p_channel: string
+          p_external_id?: string
+          p_external_url?: string
+          p_message?: string
+          p_ok: boolean
+          p_product: string
+        }
+        Returns: undefined
       }
       clear_channel_credentials: {
         Args: { p_channel: string }

@@ -5,13 +5,16 @@ import { useCallback, useEffect, useState } from 'react';
 import { Modal } from '@/components/ui/Modal';
 import { ProductPicker } from '@/components/dam/DamParts';
 import { useToast } from '@/hooks/useToast';
-import type { ChannelStats, PublishResult } from '@/hooks/useChannels';
+import type { ChannelStats, PublishResult, SyncSummary } from '@/hooks/useChannels';
 import type { ProductRef } from '@/hooks/useDam';
-import { CHANNEL_STATUSES, feedUrl, type Channel } from '@/lib/channels';
+import { CHANNEL_STATUSES, STORE_CONNECTORS, feedUrl, type Channel } from '@/lib/channels';
 import { formatNumber, timeAgo } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
-type Row = { id: string; sku: string; name: string; status: string; publish_status: string; published_at: string | null; error_message: string | null; updated_at: string };
+type Row = {
+  id: string; sku: string; name: string; status: string; publish_status: string; published_at: string | null;
+  error_message: string | null; updated_at: string; external_url: string | null; needs_sync: boolean;
+};
 
 const PUBLISH_LABEL: Record<string, { label: string; tag: string }> = {
   published: { label: 'Publicado', tag: 'tag-green' },
@@ -21,7 +24,7 @@ const PUBLISH_LABEL: Record<string, { label: string; tag: string }> = {
 };
 
 export function ChannelDetailModal({
-  channel, stats, canWrite, onClose, onEdit, rotateFeedToken, publish, channelProducts, searchProducts,
+  channel, stats, canWrite, onClose, onEdit, rotateFeedToken, publish, channelProducts, searchProducts, testConnection, syncChannel,
 }: {
   channel: Channel | null;
   stats: ChannelStats | undefined;
@@ -32,6 +35,8 @@ export function ChannelDetailModal({
   publish: (channelId: string, ids: string[], publish: boolean) => Promise<PublishResult[]>;
   channelProducts: (channelId: string) => Promise<Row[]>;
   searchProducts: (q: string) => Promise<ProductRef[]>;
+  testConnection: (id: string) => Promise<{ ok: boolean; message: string }>;
+  syncChannel: (id: string, onProgress?: (s: SyncSummary) => void) => Promise<SyncSummary & { error?: string }>;
 }) {
   const toast = useToast();
   const [rows, setRows] = useState<Row[]>([]);
@@ -40,6 +45,9 @@ export function ChannelDetailModal({
   const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState<'all' | 'published' | 'unpublished'>('all');
   const [origin, setOrigin] = useState('');
+  const [syncing, setSyncing] = useState<SyncSummary | null>(null);
+  const [syncReport, setSyncReport] = useState<(SyncSummary & { error?: string }) | null>(null);
+  const [testing, setTesting] = useState(false);
 
   const refresh = useCallback(async () => {
     if (channel) setRows(await channelProducts(channel.id));
@@ -49,6 +57,7 @@ export function ChannelDetailModal({
     setToken(null);
     setToPublish([]);
     setFilter('all');
+    setSyncReport(null);
     setOrigin(window.location.origin);
     refresh();
   }, [channel?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -88,6 +97,29 @@ export function ChannelDetailModal({
     refresh();
   }
 
+  const store = channel.connector_kind !== 'none' ? STORE_CONNECTORS[channel.connector_kind] : null;
+
+  async function doTest() {
+    if (!channel) return;
+    setTesting(true);
+    const res = await testConnection(channel.id);
+    setTesting(false);
+    toast(res.ok ? 'Conexión correcta' : 'No se ha podido conectar', res.message, res.ok ? 'info' : 'error');
+  }
+
+  async function doSync() {
+    if (!channel) return;
+    setSyncReport(null);
+    setSyncing({ processed: 0, ok: 0, failed: 0, remaining: stats?.pending ?? 0, results: [] });
+    const res = await syncChannel(channel.id, (p) => setSyncing(p));
+    setSyncing(null);
+    setSyncReport(res);
+    refresh();
+    if (res.error) toast('Sincronización interrumpida', res.error, 'error');
+    else toast(res.failed ? 'Sincronización con errores' : 'Sincronización completada',
+      `${res.ok} correcto(s)${res.failed ? ` · ${res.failed} con error` : ''}`, res.failed ? 'error' : 'info');
+  }
+
   const shown = rows.filter((r) => filter === 'all' || (filter === 'published' ? r.publish_status === 'published' : r.publish_status !== 'published'));
 
   return (
@@ -105,6 +137,34 @@ export function ChannelDetailModal({
         <div className="stat-chip"><div className="stat-chip-val" style={{ color: 'var(--accent)' }}>{formatNumber(stats?.attributes ?? 0)}</div><div className="stat-chip-lbl">Atributos visibles</div></div>
         <div className="stat-chip"><div className="stat-chip-val"><span className={cn('tag', st.tag)}>{st.label}</span></div><div className="stat-chip-lbl">Estado</div></div>
       </div>
+
+      {store && (
+        <>
+          <div className="modal-section-title">Sincronización con {store.label}{store.beta ? ' · beta' : ''}</div>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            {canWrite && (
+              <button className="btn-primary" disabled={Boolean(syncing) || !stats?.pending || channel.status === 'disabled'} onClick={doSync}>
+                {syncing ? `Sincronizando… ${syncing.processed} hechos, quedan ${syncing.remaining}` : `↻ Sincronizar ahora (${stats?.pending ?? 0})`}
+              </button>
+            )}
+            {canWrite && <button className="btn-secondary" disabled={testing || Boolean(syncing)} onClick={doTest}>{testing ? 'Probando…' : '⚡ Probar conexión'}</button>}
+            <span className="mf-hint">
+              {stats?.pending ? `${stats.pending} producto(s) con cambios pendientes de enviar.` : 'Todo está sincronizado.'}
+              {!channel.api_key_hint && ' Faltan las credenciales: añádelas en Configuración.'}
+            </span>
+          </div>
+          {syncReport && syncReport.results.some((r) => !r.ok) && (
+            <div style={{ marginTop: 10, maxHeight: 140, overflowY: 'auto', fontSize: 12 }}>
+              {syncReport.results.filter((r) => !r.ok).map((r, i) => (
+                <div key={i} className="ie-error-text"><code>{r.sku}</code>: {r.message}</div>
+              ))}
+            </div>
+          )}
+          <div className="mf-hint" style={{ marginTop: 8 }}>
+            Al publicar, los productos quedan «Pendientes» hasta sincronizar. Los cambios posteriores en un producto publicado también quedan pendientes.
+          </div>
+        </>
+      )}
 
       <div className="modal-section-title">Feed de productos</div>
       {!channel.feed_enabled ? (
@@ -172,9 +232,14 @@ export function ChannelDetailModal({
               <div key={r.id} style={{ display: 'grid', gridTemplateColumns: '120px 1fr 110px 110px 90px', gap: 8, alignItems: 'center', padding: '8px 12px', borderBottom: '1px solid var(--border)', fontSize: 12 }}>
                 <Link href={`/productos?abrir=${r.id}`} style={{ fontFamily: 'var(--font-dm-mono)', fontSize: 11, color: 'var(--accent)' }}>{r.sku}</Link>
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={r.error_message ?? r.name}>
-                  {r.name}{r.error_message && <span className="ie-error-text"> · {r.error_message}</span>}
+                  {r.name}
+                  {r.external_url && <a href={r.external_url} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent)', marginLeft: 6 }} title="Ver en la tienda">↗</a>}
+                  {r.error_message && <span className="ie-error-text"> · {r.error_message}</span>}
                 </span>
-                <span><span className={cn('tag', ps.tag)}>{ps.label}</span></span>
+                <span>
+                  <span className={cn('tag', ps.tag)}>{ps.label}</span>
+                  {r.needs_sync && r.publish_status !== 'pending' && <span className="tag tag-amber" style={{ marginLeft: 4, fontSize: 9 }} title="Cambios pendientes de sincronizar">↻</span>}
+                </span>
                 <span style={{ color: 'var(--text-muted)' }}>{timeAgo(r.updated_at)}</span>
                 {canWrite && (
                   r.publish_status === 'published'

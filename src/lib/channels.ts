@@ -10,9 +10,62 @@ export type Channel = {
   description: string | null; locales: string[]; status: ChannelStatus; last_sync_at: string | null;
   api_key_hint: string | null; feed_enabled: boolean; feed_token_hint: string | null;
   feed_format: 'json' | 'csv'; only_published: boolean; created_at: string;
+  connector_kind: ConnectorKind; settings: ChannelSettings;
 };
 
-export type ChannelInput = Pick<Channel, 'name' | 'type' | 'connector' | 'endpoint_url' | 'description' | 'locales' | 'status' | 'feed_enabled' | 'feed_format' | 'only_published'>;
+export type ChannelInput = Pick<Channel, 'name' | 'type' | 'connector' | 'endpoint_url' | 'description' | 'locales' | 'status' | 'feed_enabled' | 'feed_format' | 'only_published' | 'connector_kind' | 'settings'>;
+
+export type ConnectorKind = 'none' | 'shopify' | 'woocommerce' | 'prestashop';
+
+/** Mapeo de atributos del PIM a los campos de la tienda. */
+export type ChannelSettings = {
+  locale?: string;
+  description_attr?: string;
+  short_description_attr?: string;
+  price_attr?: string;
+  compare_price_attr?: string;
+  brand_attr?: string;
+  barcode_attr?: string;
+  presta_lang_id?: string;
+  presta_category_id?: string;
+};
+
+/** Conectores nativos: qué pide cada uno y cómo se obtiene. */
+export const STORE_CONNECTORS: Record<Exclude<ConnectorKind, 'none'>, {
+  label: string; icon: string; beta?: boolean; endpointLabel: string; endpointPlaceholder: string;
+  keyLabel: string; secretLabel?: string; help: string; doc: string;
+}> = {
+  shopify: {
+    label: 'Shopify', icon: '🛍', endpointLabel: 'Dominio de la tienda', endpointPlaceholder: 'tutienda.myshopify.com',
+    keyLabel: 'Admin API access token (shpat_…)',
+    help: 'En Shopify: Configuración → Apps y canales de venta → Desarrollar apps → Crear app. Activa los permisos write_products y read_products, instala la app y copia el «Admin API access token».',
+    doc: 'https://help.shopify.com/es/manual/apps/app-types/custom-apps',
+  },
+  woocommerce: {
+    label: 'WooCommerce', icon: '🟣', endpointLabel: 'URL de la tienda (https)', endpointPlaceholder: 'https://mitienda.com',
+    keyLabel: 'Consumer key (ck_…)', secretLabel: 'Consumer secret (cs_…)',
+    help: 'En WordPress: WooCommerce → Ajustes → Avanzado → API REST → Añadir clave, con permisos de Lectura/Escritura. Los enlaces permanentes deben estar activados.',
+    doc: 'https://woocommerce.com/document/woocommerce-rest-api/',
+  },
+  prestashop: {
+    label: 'PrestaShop', icon: '🐧', beta: true, endpointLabel: 'URL de la tienda (https)', endpointPlaceholder: 'https://mitienda.com',
+    keyLabel: 'Clave del Webservice',
+    help: 'En PrestaShop: Parámetros avanzados → Webservice → Activar y Añadir clave con permisos GET, POST y PUT sobre «products». El precio se envía sin impuestos.',
+    doc: 'https://devdocs.prestashop-project.org/8/webservice/',
+  },
+};
+
+/** Sugerencia de mapeo a partir de los códigos de atributo existentes. */
+export function suggestSettings(codes: string[]): ChannelSettings {
+  const find = (...cands: string[]) => cands.find((c) => codes.includes(c));
+  return {
+    description_attr: find('descripcion_larga', 'descripcion', 'description'),
+    short_description_attr: find('descripcion_corta', 'short_description'),
+    price_attr: find('precio', 'precio_venta', 'pvp', 'price', 'precio_referencia_30d'),
+    brand_attr: find('marca', 'brand', 'fabricante'),
+    barcode_attr: find('ean', 'ean13', 'gtin', 'codigo_barras', 'barcode'),
+  };
+}
 
 export const CHANNEL_TYPES: { value: ChannelType; label: string; icon: string }[] = [
   { value: 'ecommerce', label: 'E-commerce', icon: '🛒' },

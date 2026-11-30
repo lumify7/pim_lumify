@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils';
 
 type Row = {
   id: string; name: string; type: string; status: string; locales: string[];
-  publish?: { status: string; published_at: string | null; error_message: string | null; updated_at: string };
+  publish?: { status: string; published_at: string | null; error_message: string | null; updated_at: string; external_url: string | null; needs_sync: boolean };
 };
 
 /** Pestaña «Canales» de la ficha: dónde está publicado el producto y publicar/despublicar. */
@@ -34,7 +34,7 @@ export function ProductChannelsTab({
   const load = useCallback(async () => {
     const [chs, pubs] = await Promise.all([
       supabase.from('channels').select('id, name, type, status, locales').eq('organization_id', orgId).order('name'),
-      supabase.from('product_channel_publish').select('channel_id, status, published_at, error_message, updated_at').eq('product_id', productId),
+      supabase.from('product_channel_publish').select('channel_id, status, published_at, error_message, updated_at, external_url, needs_sync').eq('product_id', productId),
     ]);
     const byChannel = new Map((pubs.data ?? []).map((p) => [p.channel_id, p]));
     setRows((chs.data ?? []).map((c) => ({ ...c, publish: byChannel.get(c.id) })));
@@ -77,7 +77,7 @@ export function ProductChannelsTab({
         {rows.map((r) => {
           const type = CHANNEL_TYPES.find((t) => t.value === r.type);
           const cst = CHANNEL_STATUSES.find((s) => s.value === r.status);
-          const published = r.publish?.status === 'published';
+          const published = r.publish?.status === 'published' || r.publish?.status === 'pending';
           return (
             <div key={r.id} style={{ display: 'grid', gridTemplateColumns: '1fr 120px 150px 110px', gap: 10, alignItems: 'center', padding: '10px 12px', borderBottom: '1px solid var(--border)', fontSize: 12 }}>
               <div>
@@ -85,9 +85,13 @@ export function ProductChannelsTab({
                 <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{r.locales.join(', ')} · <span className={cn('tag', cst?.tag)} style={{ fontSize: 9 }}>{cst?.label}</span></div>
               </div>
               <div>
-                {published ? <span className="tag tag-green">Publicado</span>
-                  : r.publish ? <span className="tag tag-gray">Despublicado</span>
-                    : <span style={{ color: 'var(--text-muted)' }}>No publicado</span>}
+                {r.publish?.status === 'published' ? <span className="tag tag-green">Publicado</span>
+                  : r.publish?.status === 'pending' ? <span className="tag tag-amber" title="Se enviará a la tienda al sincronizar el canal">Pendiente</span>
+                    : r.publish?.status === 'error' ? <span className="tag tag-red">Error</span>
+                      : r.publish ? <span className="tag tag-gray">Despublicado</span>
+                        : <span style={{ color: 'var(--text-muted)' }}>No publicado</span>}
+                {r.publish?.needs_sync && r.publish.status === 'published' && <span className="tag tag-amber" style={{ marginLeft: 4, fontSize: 9 }} title="Cambios pendientes de sincronizar">↻</span>}
+                {r.publish?.external_url && <a href={r.publish.external_url} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent)', marginLeft: 6 }} title="Ver en la tienda">↗</a>}
               </div>
               <div style={{ fontSize: 11, color: r.publish?.error_message ? 'var(--danger)' : 'var(--text-muted)' }}>
                 {r.publish?.error_message ?? (r.publish ? timeAgo(r.publish.updated_at) : '—')}

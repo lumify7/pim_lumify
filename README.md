@@ -51,6 +51,7 @@ Las migraciones están en `supabase/migrations/` y se aplican en orden:
 | `…0014_dam_module.sql` | DAM: activos en varios productos, imagen principal, canales, grupos de metadatos DAM |
 | `…0015_io_assets.sql` | Import/Export de metadatos de activos |
 | `…0016_channels_module.sql` | Canales: credenciales en Vault, feed con token, publicación y despublicación automática |
+| `…0017_channel_connectors.sql` | Conectores Shopify / WooCommerce / PrestaShop: cola de sincronización y funciones solo para el servidor |
 
 Para aplicarlas con la CLI de Supabase:
 
@@ -108,6 +109,24 @@ curl -H "Authorization: Bearer <token>" "https://<tu-dominio>/api/feeds/<id-del-
 - El feed incluye los atributos exportables visibles en el canal y solo los idiomas del canal.
 - Las credenciales de API (key/secret) se guardan cifradas en Supabase Vault y no se pueden leer desde la app.
 - En producción conviene limitar la frecuencia de peticiones a `/api/feeds` (Vercel Firewall o similar).
+
+## Conectores de tienda (Shopify, WooCommerce, PrestaShop)
+
+La sincronización la hace la Edge Function `supabase/functions/channel-sync` (la única que lee las credenciales de Vault):
+
+```bash
+supabase functions deploy channel-sync
+```
+
+| Tienda | Qué necesitas | Cómo se identifica el producto |
+|---|---|---|
+| Shopify | Dominio `tutienda.myshopify.com` + Admin API access token (app personalizada con `write_products`) | SKU de la variante |
+| WooCommerce | URL https + consumer key/secret (lectura/escritura) | SKU |
+| PrestaShop (beta) | URL https + clave del Webservice (GET/POST/PUT en `products`) | Referencia |
+
+- Al publicar en un canal con conector, el producto queda **Pendiente**; con **Sincronizar ahora** se crea o actualiza en la tienda.
+- Los cambios en productos publicados se marcan para sincronizar; despublicar lo deja como borrador en la tienda.
+- Las imágenes se envían al crear el producto mediante URLs firmadas de 7 días.
 
 ## Despliegue en Vercel
 

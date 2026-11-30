@@ -8,7 +8,7 @@ import { ChannelDetailModal } from '@/components/channels/ChannelDetailModal';
 import { useChannels } from '@/hooks/useChannels';
 import { useProductSearch } from '@/hooks/useProductSearch';
 import { useToast } from '@/hooks/useToast';
-import { CHANNEL_STATUSES, CHANNEL_TYPES, type Channel, type ChannelInput } from '@/lib/channels';
+import { CHANNEL_STATUSES, CHANNEL_TYPES, STORE_CONNECTORS, type Channel, type ChannelInput } from '@/lib/channels';
 import { formatNumber, timeAgo } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -51,6 +51,7 @@ export function ChannelsModule({ canWrite }: { canWrite: boolean }) {
         <div className="stat-chip"><div className="stat-chip-val" style={{ color: 'var(--info)' }}>{formatNumber(ch.channels.filter((c) => c.status === 'connected').length)}</div><div className="stat-chip-lbl">Conectados</div></div>
         <div className="stat-chip"><div className="stat-chip-val" style={{ color: 'var(--warning)' }}>{formatNumber(ch.channels.filter((c) => c.status === 'pending').length)}</div><div className="stat-chip-lbl">Sync pendiente</div></div>
         <div className="stat-chip"><div className="stat-chip-val" style={{ color: 'var(--accent)' }}>{formatNumber(totalPublished)}</div><div className="stat-chip-lbl">Publicaciones</div></div>
+        <div className="stat-chip"><div className="stat-chip-val" style={{ color: 'var(--warning)' }}>{formatNumber(Object.values(ch.stats).reduce((n, x) => n + x.pending, 0))}</div><div className="stat-chip-lbl">Por sincronizar</div></div>
       </div>
 
       {ch.error && <div className="mf-error" style={{ marginBottom: 12 }}>{ch.error}</div>}
@@ -73,9 +74,17 @@ export function ChannelsModule({ canWrite }: { canWrite: boolean }) {
             <div key={c.id} style={{ display: 'grid', gridTemplateColumns: GRID, borderBottom: '1px solid var(--border)', minWidth: 900, alignItems: 'center' }}>
               <div style={{ padding: '12px 14px', cursor: 'pointer' }} onClick={() => setDetailId(c.id)}>
                 <div style={{ fontSize: 13, fontWeight: 500 }}>{type?.icon} {c.name}</div>
-                <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{formatNumber(s?.published ?? 0)} publicados</div>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                  {formatNumber(s?.published ?? 0)} publicados
+                  {s?.pending ? <span style={{ color: 'var(--warning)' }}> · {formatNumber(s.pending)} por sincronizar</span> : null}
+                  {s?.errors ? <span style={{ color: 'var(--danger)' }}> · {formatNumber(s.errors)} con error</span> : null}
+                </div>
               </div>
-              <div style={{ padding: '12px 14px' }}>{c.connector ? <span className="tag tag-indigo" style={{ fontSize: 10 }}>{c.connector}</span> : <span style={{ color: 'var(--text-muted)' }}>—</span>}</div>
+              <div style={{ padding: '12px 14px' }}>
+                {c.connector_kind !== 'none'
+                  ? <span className="tag tag-green" style={{ fontSize: 10 }} title="Conector nativo">{STORE_CONNECTORS[c.connector_kind].icon} {STORE_CONNECTORS[c.connector_kind].label}</span>
+                  : c.connector ? <span className="tag tag-indigo" style={{ fontSize: 10 }}>{c.connector}</span> : <span style={{ color: 'var(--text-muted)' }}>—</span>}
+              </div>
               <div style={{ padding: '12px 14px', fontSize: 11, color: 'var(--text-muted)', fontFamily: 'var(--font-dm-mono)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={c.endpoint_url ?? ''}>
                 {c.endpoint_url || '—'}{c.api_key_hint && <span title="Credenciales guardadas en Vault"> · 🔐</span>}
               </div>
@@ -102,7 +111,8 @@ export function ChannelsModule({ canWrite }: { canWrite: boolean }) {
 
       <ChannelDetailModal channel={detail} stats={detail ? ch.stats[detail.id] : undefined} canWrite={canWrite}
         onClose={() => setDetailId(null)} onEdit={(c) => { setDetailId(null); setEditing({ channel: c }); }}
-        rotateFeedToken={ch.rotateFeedToken} publish={ch.publish} channelProducts={channelProducts} searchProducts={searchProducts} />
+        rotateFeedToken={ch.rotateFeedToken} publish={ch.publish} channelProducts={channelProducts} searchProducts={searchProducts}
+        testConnection={ch.testConnection} syncChannel={ch.syncChannel} />
 
       <ConfirmDialog open={Boolean(deleting)} title={`Eliminar el canal "${deleting?.name}"`}
         message="Se borrarán sus publicaciones, credenciales y el acceso al feed. Los productos no se eliminan."
