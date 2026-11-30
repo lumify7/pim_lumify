@@ -6,6 +6,7 @@ import { useProductEditor, valueKey } from '@/hooks/useProductEditor';
 import { useToast } from '@/hooks/useToast';
 import { LocaleSwitcher } from '@/components/products/LocaleSwitcher';
 import { ProductAssetsTab } from '@/components/products/ProductAssetsTab';
+import { ProductChannelsTab } from '@/components/products/ProductChannelsTab';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { orgLocales } from '@/lib/locales';
@@ -238,6 +239,7 @@ export function ProductEditor({
             <button key={g.id} className={cn('pdp-editor-tab', tab === `grp:${g.id}` && 'active')} onClick={() => setTab(`grp:${g.id}`)}>{g.name}</button>
           ))}
           <button className={cn('pdp-editor-tab', tab === 'dam' && 'active')} onClick={() => setTab('dam')}>Activos DAM</button>
+          <button className={cn('pdp-editor-tab', tab === 'canales' && 'active')} onClick={() => setTab('canales')}>Canales</button>
           <button className={cn('pdp-editor-tab', tab === 'compliance' && 'active')} onClick={() => setTab('compliance')}>
             ⚖️ Compliance
             {score < 80 && (
@@ -323,6 +325,9 @@ export function ProductEditor({
               canLink={canWrite || perms.canWrite('dam')} canUpload={perms.canWrite('dam')}
               setMainAsset={setMainAsset} unlinkAsset={unlinkAsset} linkAssets={linkAssets}
               searchAssets={searchAssets} uploadToProduct={uploadToProduct} />
+          ) : tab === 'canales' ? (
+            <ProductChannelsTab productId={product.id} publishable={compliance?.is_publishable ?? true}
+              canWrite={perms.canWrite('canales')} onChanged={onChanged} />
           ) : tab === 'compliance' ? (
             <>
               <div className={cn('compliance-banner', score >= 80 ? 'pass' : score >= 50 ? 'warn' : 'fail')}>

@@ -50,6 +50,7 @@ Las migraciones están en `supabase/migrations/` y se aplican en orden:
 | `…0013_io_profiles.sql` | Perfiles de import/export e importadores de productos, categorías, atributos y opciones |
 | `…0014_dam_module.sql` | DAM: activos en varios productos, imagen principal, canales, grupos de metadatos DAM |
 | `…0015_io_assets.sql` | Import/Export de metadatos de activos |
+| `…0016_channels_module.sql` | Canales: credenciales en Vault, feed con token, publicación y despublicación automática |
 
 Para aplicarlas con la CLI de Supabase:
 
@@ -94,6 +95,20 @@ Un producto con incidencias bloqueantes no se puede publicar en ningún canal.
 
 El servidor de correo por defecto de Supabase tiene límites muy bajos. Para producción configura un SMTP propio en **Supabase → Authentication → Emails → SMTP Settings** y añade tu dominio en **Authentication → URL Configuration** (Site URL y Redirect URLs: `https://tu-dominio/auth/callback`).
 
+## Feeds de canal
+
+Cada canal puede exponer un feed privado con sus productos publicados:
+
+```bash
+curl -H "Authorization: Bearer <token>" https://<tu-dominio>/api/feeds/<id-del-canal>
+curl -H "Authorization: Bearer <token>" "https://<tu-dominio>/api/feeds/<id-del-canal>?format=csv"
+```
+
+- El token se genera en **Canales → Productos → Generar token** y solo se muestra una vez (en la base de datos se guarda su hash).
+- El feed incluye los atributos exportables visibles en el canal y solo los idiomas del canal.
+- Las credenciales de API (key/secret) se guardan cifradas en Supabase Vault y no se pueden leer desde la app.
+- En producción conviene limitar la frecuencia de peticiones a `/api/feeds` (Vercel Firewall o similar).
+
 ## Despliegue en Vercel
 
 1. Importa el repositorio en Vercel (framework: Next.js; no hace falta cambiar comandos).
@@ -131,7 +146,7 @@ npx supabase gen types typescript --project-id TU_PROJECT_REF > src/lib/types/da
 | — | Configuración → Idiomas | ✅ (el resto de Configuración llega con el módulo 10) |
 | 6 | Import / Export CSV con perfiles | ✅ |
 | 7 | DAM (Supabase Storage) | ✅ |
-| 8 | Canales | Pendiente |
+| 8 | Canales (CRUD + publicación + feed) | ✅ |
 | 9 | Workflows | Pendiente |
 | 10 | Usuarios y roles | Pendiente |
 | — | Panel de superadmin (empresas, planes, pagos) | Pendiente |

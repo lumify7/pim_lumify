@@ -98,6 +98,20 @@ export function useProducts(locale: string) {
     return failed;
   }
 
+  /** Publica o despublica en un canal; devuelve los que fallaron con su motivo. */
+  async function publishToChannel(channelId: string, ids: string[], on: boolean) {
+    const failed: { id: string; reason: string }[] = [];
+    for (let i = 0; i < ids.length; i += 500) {
+      const batch = ids.slice(i, i + 500);
+      const { data, error } = await supabase.rpc('publish_products', { p_channel: channelId, p_products: batch, p_publish: on });
+      if (error) batch.forEach((id) => failed.push({ id, reason: friendlyProductError(error) }));
+      else ((data ?? []) as unknown as { id: string; ok: boolean; message?: string }[])
+        .filter((r) => !r.ok).forEach((r) => failed.push({ id: r.id, reason: r.message ?? 'Error' }));
+    }
+    await loadProducts();
+    return failed;
+  }
+
   async function deleteProducts(ids: string[]) {
     const { error } = await supabase.from('products').delete().in('id', ids);
     if (error) return friendlyProductError(error);
@@ -107,6 +121,6 @@ export function useProducts(locale: string) {
 
   return {
     products, categories, channels, filterable, loading, error,
-    reload: loadProducts, createProduct, bulkStatus, deleteProducts,
+    reload: loadProducts, createProduct, bulkStatus, deleteProducts, publishToChannel,
   };
 }

@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import type { Database } from '@/lib/types/database';
 
-const PUBLIC_PATHS = ['/login', '/registro', '/recuperar', '/auth'];
+const PUBLIC_PATHS = ['/login', '/registro', '/recuperar', '/auth', '/api/feeds'];
 
 /** Refresca la sesión en cada petición y protege las rutas privadas. */
 export async function updateSession(request: NextRequest) {

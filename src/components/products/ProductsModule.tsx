@@ -6,6 +6,8 @@ import { useProducts, type FilterableAttribute } from '@/hooks/useProducts';
 import { useToast } from '@/hooks/useToast';
 import { ModulePageHeader } from '@/components/layout/ModulePageHeader';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { Modal } from '@/components/ui/Modal';
+import { usePermissions } from '@/hooks/usePermissions';
 import { ScoreRing } from '@/components/products/ScoreRing';
 import { ProductCreateModal } from '@/components/products/ProductCreateModal';
 import { ProductEditor } from '@/components/products/ProductEditor';
@@ -32,7 +34,10 @@ export function ProductsModule({ canWrite }: { canWrite: boolean }) {
   const toast = useToast();
   const primary = orgLocales(useCurrentUser().organization.locales)[0];
   const [locale, setLocale] = useState(primary);
-  const { products, categories, channels, filterable, loading, error, reload, createProduct, bulkStatus, deleteProducts } = useProducts(locale);
+  const { products, categories, channels, filterable, loading, error, reload, createProduct, bulkStatus, deleteProducts, publishToChannel } = useProducts(locale);
+  const canPublish = usePermissions().canWrite('canales');
+  const [channelModal, setChannelModal] = useState(false);
+  const [targetChannel, setTargetChannel] = useState('');
 
   const [search, setSearch] = useState('');
   const [chips, setChips] = useState<string[]>([]);
@@ -156,6 +161,23 @@ export function ProductsModule({ canWrite }: { canWrite: boolean }) {
         `${failed.length} no se han podido cambiar${newStatus === 'published' ? ' porque no cumplen compliance' : ''}: ${skus}${failed.length > 3 ? '…' : ''}`,
         ok ? 'info' : 'error');
     } else toast('Estado actualizado', `${ok} producto(s) → ${label}`);
+  }
+
+  async function handleChannelPublish(on: boolean) {
+    if (!targetChannel) return;
+    const ids = [...selected];
+    const name = channels.find((c) => c.id === targetChannel)?.name ?? '';
+    setBusy(true);
+    const failed = await publishToChannel(targetChannel, ids, on);
+    setBusy(false);
+    setChannelModal(false);
+    const ok = ids.length - failed.length;
+    if (failed.length) {
+      const skus = failed.slice(0, 3).map((f) => products.find((p) => p.id === f.id)?.sku).join(', ');
+      toast(`${ok} producto(s) ${on ? 'publicados' : 'despublicados'} en ${name}`,
+        `${failed.length} no se han podido ${on ? 'publicar (no cumplen compliance o el canal está desactivado)' : 'despublicar'}: ${skus}${failed.length > 3 ? '…' : ''}`,
+        ok ? 'info' : 'error');
+    } else toast(on ? 'Publicados en canal' : 'Despublicados del canal', `${ok} producto(s) · ${name}`);
   }
 
   async function handleDelete() {
@@ -359,12 +381,33 @@ export function ProductsModule({ canWrite }: { canWrite: boolean }) {
           <div className="pdp-bulk-sep" />
           {canWrite && <button className="mini-btn" disabled={busy} onClick={() => handleBulkStatus('published')}>✓ Publicar</button>}
           {canWrite && <button className="mini-btn" disabled={busy} onClick={() => handleBulkStatus('draft')}>Borrador</button>}
+          {canPublish && channels.length > 0 && (
+            <button className="mini-btn" disabled={busy} onClick={() => { setTargetChannel(channels[0].id); setChannelModal(true); }}>⊕ Canal…</button>
+          )}
           <button className="mini-btn" onClick={() => exportRows(products.filter((p) => selected.has(p.id)))}>↓ Exportar</button>
           {canWrite && <button className="mini-btn" disabled={busy} onClick={() => setToDelete([...selected])}>Eliminar</button>}
           <div className="pdp-bulk-sep" />
           <button className="mini-btn" onClick={() => setSelected(new Set())}>✕ Deseleccionar</button>
         </div>
       )}
+
+      <Modal open={channelModal} onClose={() => !busy && setChannelModal(false)} title="Publicar en canal"
+        subtitle={`${selected.size} producto(s) seleccionados`}
+        footer={
+          <>
+            <button className="btn-secondary" onClick={() => setChannelModal(false)} disabled={busy}>Cancelar</button>
+            <button className="btn-secondary" onClick={() => handleChannelPublish(false)} disabled={busy || !targetChannel}>Despublicar</button>
+            <button className="btn-primary" onClick={() => handleChannelPublish(true)} disabled={busy || !targetChannel}>{busy ? 'Procesando…' : '✓ Publicar'}</button>
+          </>
+        }>
+        <div className="mf-group">
+          <label className="mf-label" htmlFor="bulk-channel">Canal</label>
+          <select className="mf-select" id="bulk-channel" value={targetChannel} onChange={(e) => setTargetChannel(e.target.value)}>
+            {channels.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        </div>
+        <div className="mf-hint" style={{ marginTop: 8 }}>Los productos que no cumplen compliance no se publicarán y se indicará cuáles.</div>
+      </Modal>
 
       <ProductCreateModal open={createOpen} categories={categories} onClose={() => setCreateOpen(false)} onCreate={handleCreate} />
 

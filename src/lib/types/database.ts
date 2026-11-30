@@ -449,40 +449,64 @@ export type Database = {
       }
       channels: {
         Row: {
+          api_key_hint: string | null
           connector: string | null
           created_at: string
+          description: string | null
           endpoint_url: string | null
+          feed_enabled: boolean
+          feed_format: string
+          feed_token_hash: string | null
+          feed_token_hint: string | null
           id: string
           last_sync_at: string | null
           locales: string[]
           name: string
+          only_published: boolean
           organization_id: string
+          secret_id: string | null
           status: Database["public"]["Enums"]["channel_status"]
           type: Database["public"]["Enums"]["channel_type"]
           updated_at: string
         }
         Insert: {
+          api_key_hint?: string | null
           connector?: string | null
           created_at?: string
+          description?: string | null
           endpoint_url?: string | null
+          feed_enabled?: boolean
+          feed_format?: string
+          feed_token_hash?: string | null
+          feed_token_hint?: string | null
           id?: string
           last_sync_at?: string | null
           locales?: string[]
           name: string
+          only_published?: boolean
           organization_id: string
+          secret_id?: string | null
           status?: Database["public"]["Enums"]["channel_status"]
           type?: Database["public"]["Enums"]["channel_type"]
           updated_at?: string
         }
         Update: {
+          api_key_hint?: string | null
           connector?: string | null
           created_at?: string
+          description?: string | null
           endpoint_url?: string | null
+          feed_enabled?: boolean
+          feed_format?: string
+          feed_token_hash?: string | null
+          feed_token_hint?: string | null
           id?: string
           last_sync_at?: string | null
           locales?: string[]
           name?: string
+          only_published?: boolean
           organization_id?: string
+          secret_id?: string | null
           status?: Database["public"]["Enums"]["channel_status"]
           type?: Database["public"]["Enums"]["channel_type"]
           updated_at?: string
@@ -1495,6 +1519,24 @@ export type Database = {
           products: number
         }[]
       }
+      channel_feed: {
+        Args: { p_channel: string; p_token: string }
+        Returns: Json
+      }
+      channel_stats: {
+        Args: never
+        Returns: {
+          attributes: number
+          channel_id: string
+          errors: number
+          published: number
+          unpublished: number
+        }[]
+      }
+      clear_channel_credentials: {
+        Args: { p_channel: string }
+        Returns: undefined
+      }
       compliance_overview: { Args: never; Returns: Json }
       dam_stats: { Args: never; Returns: Json }
       dashboard_metrics: { Args: never; Returns: Json }
@@ -1535,6 +1577,15 @@ export type Database = {
           status: Database["public"]["Enums"]["product_status"]
           updated_at: string
         }[]
+      }
+      publish_products: {
+        Args: { p_channel: string; p_products: string[]; p_publish?: boolean }
+        Returns: Json
+      }
+      rotate_feed_token: { Args: { p_channel: string }; Returns: string }
+      set_channel_credentials: {
+        Args: { p_api_key: string; p_api_secret?: string; p_channel: string }
+        Returns: string
       }
       set_main_asset: {
         Args: { p_asset: string; p_product: string }
