@@ -3,16 +3,18 @@
 import { useState } from 'react';
 import { Modal } from '@/components/ui/Modal';
 import type { IoLog } from '@/hooks/useImportExport';
+import type { IoProfile } from '@/lib/importExport';
 import { timeAgo } from '@/lib/format';
 
 const TYPE_LABEL: Record<IoLog['type'], string> = { import: 'Importación', export: 'Exportación', template: 'Plantilla' };
 const PREFIX: Record<IoLog['type'], string> = { import: '#IMP-', export: '#EXP-', template: '#PLT-' };
-const ENTITY_LABEL: Record<string, string> = { products: 'Productos', categories: 'Categorías', attributes: 'Atributos' };
+const ENTITY_LABEL: Record<string, string> = { products: 'Productos', categories: 'Categorías', attributes: 'Atributos', attribute_options: 'Opciones de atributo' };
 const GRID = '110px 110px 80px 80px 1fr 140px';
 const cell = { padding: '10px 14px', fontSize: 12 } as const;
 const head = { padding: '10px 14px', fontSize: 11, textTransform: 'uppercase', letterSpacing: '.5px', color: 'var(--text-muted)' } as const;
 
-export function IoHistory({ logs }: { logs: IoLog[] }) {
+export function IoHistory({ logs, profiles }: { logs: IoLog[]; profiles: IoProfile[] }) {
+  const profileName = (id: string | null) => profiles.find((p) => p.id === id)?.name;
   const [open, setOpen] = useState<IoLog | null>(null);
   const shown = logs.slice(0, 50);
 
@@ -37,7 +39,7 @@ export function IoHistory({ logs }: { logs: IoLog[] }) {
               <div style={cell}>{l.type === 'import' || l.rows_ok ? <span className="tag tag-green">{l.rows_ok} OK</span> : null}</div>
               <div style={cell}>{l.rows_error > 0 ? <span className="tag tag-red">{l.rows_error} err</span> : null}</div>
               <div style={{ ...cell, color: 'var(--text-secondary)' }}>
-                {ENTITY_LABEL[l.entity] ?? l.entity}{l.file_name ? ` · ${l.file_name}` : ''}
+                {ENTITY_LABEL[l.entity] ?? l.entity}{profileName(l.profile_id) ? ` · ${profileName(l.profile_id)}` : ''}{l.file_name ? ` · ${l.file_name}` : ''}
                 {l.user_name && <span style={{ color: 'var(--text-muted)' }}> · {l.user_name}</span>}
               </div>
               <div style={{ ...cell, color: 'var(--text-muted)' }} title={new Date(l.created_at).toLocaleString('es-ES')}>{timeAgo(l.created_at)}</div>
@@ -53,7 +55,7 @@ export function IoHistory({ logs }: { logs: IoLog[] }) {
           {open?.errors.map((e, i) => (
             <div key={i} style={{ fontSize: 12, padding: '6px 0', borderBottom: '1px solid var(--border)' }}>
               {e.line != null && <span style={{ color: 'var(--text-muted)' }}>Fila {e.line} · </span>}
-              <code style={{ fontFamily: 'var(--font-dm-mono)', color: 'var(--accent)' }}>{e.sku ?? e.code ?? ''}</code>{' '}
+              <code style={{ fontFamily: 'var(--font-dm-mono)', color: 'var(--accent)' }}>{e.key ?? e.sku ?? e.code ?? ''}</code>{' '}
               <span className="ie-error-text">{e.message ?? e.reason}</span>
             </div>
           ))}

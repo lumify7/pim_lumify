@@ -18,6 +18,5 @@ export default async function ImportExportPage() {
       </div>
     );
   }
-  const write = canWrite(perms, 'import', user.isPlatformAdmin);
-  return <ImportExportModule canWrite={write} canImport={write && canWrite(perms, 'productos', user.isPlatformAdmin)} />;
+  return <ImportExportModule canWrite={canWrite(perms, 'import', user.isPlatformAdmin)} />;
 }

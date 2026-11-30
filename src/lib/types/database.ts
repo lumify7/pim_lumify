@@ -532,6 +532,7 @@ export type Database = {
           file_name: string | null
           id: string
           organization_id: string
+          profile_id: string | null
           rows_error: number
           rows_ok: number
           rows_processed: number
@@ -546,6 +547,7 @@ export type Database = {
           file_name?: string | null
           id?: string
           organization_id: string
+          profile_id?: string | null
           rows_error?: number
           rows_ok?: number
           rows_processed?: number
@@ -560,6 +562,7 @@ export type Database = {
           file_name?: string | null
           id?: string
           organization_id?: string
+          profile_id?: string | null
           rows_error?: number
           rows_ok?: number
           rows_processed?: number
@@ -572,6 +575,13 @@ export type Database = {
             columns: ["organization_id"]
             isOneToOne: false
             referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "import_export_logs_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "io_profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -689,6 +699,56 @@ export type Database = {
             columns: ["subscription_id"]
             isOneToOne: false
             referencedRelation: "subscriptions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      io_profiles: {
+        Row: {
+          config: Json
+          created_at: string
+          created_by: string | null
+          description: string | null
+          entity: Database["public"]["Enums"]["io_entity"]
+          id: string
+          mode: string
+          name: string
+          organization_id: string
+          updated_at: string
+          usage: Database["public"]["Enums"]["io_usage"]
+        }
+        Insert: {
+          config?: Json
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          entity: Database["public"]["Enums"]["io_entity"]
+          id?: string
+          mode?: string
+          name: string
+          organization_id: string
+          updated_at?: string
+          usage?: Database["public"]["Enums"]["io_usage"]
+        }
+        Update: {
+          config?: Json
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          entity?: Database["public"]["Enums"]["io_entity"]
+          id?: string
+          mode?: string
+          name?: string
+          organization_id?: string
+          updated_at?: string
+          usage?: Database["public"]["Enums"]["io_usage"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "io_profiles_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
             referencedColumns: ["id"]
           },
         ]
@@ -1352,7 +1412,22 @@ export type Database = {
       }
       compliance_overview: { Args: never; Returns: Json }
       dashboard_metrics: { Args: never; Returns: Json }
-      import_products: { Args: { p_rows: Json }; Returns: Json }
+      import_attribute_options: {
+        Args: { p_mode?: string; p_rows: Json }
+        Returns: Json
+      }
+      import_attributes: {
+        Args: { p_mode?: string; p_rows: Json }
+        Returns: Json
+      }
+      import_categories: {
+        Args: { p_mode?: string; p_rows: Json }
+        Returns: Json
+      }
+      import_products: {
+        Args: { p_mode?: string; p_rows: Json }
+        Returns: Json
+      }
       is_platform_admin: { Args: never; Returns: boolean }
       product_list: {
         Args: { p_locale?: string }
@@ -1405,8 +1480,10 @@ export type Database = {
       compliance_check: "fields" | "banned_terms" | "manual"
       invitation_status: "pending" | "accepted" | "revoked" | "expired"
       invoice_status: "draft" | "open" | "paid" | "void" | "uncollectible"
+      io_entity: "products" | "categories" | "attributes" | "attribute_options"
       io_status: "processing" | "completed" | "completed_with_errors" | "failed"
       io_type: "import" | "export" | "template"
+      io_usage: "both" | "export" | "import"
       lifecycle_status: "draft" | "active" | "archived"
       org_status: "active" | "suspended"
       product_status: "draft" | "published" | "incomplete"
@@ -1590,8 +1667,10 @@ export const Constants = {
       compliance_check: ["fields", "banned_terms", "manual"],
       invitation_status: ["pending", "accepted", "revoked", "expired"],
       invoice_status: ["draft", "open", "paid", "void", "uncollectible"],
+      io_entity: ["products", "categories", "attributes", "attribute_options"],
       io_status: ["processing", "completed", "completed_with_errors", "failed"],
       io_type: ["import", "export", "template"],
+      io_usage: ["both", "export", "import"],
       lifecycle_status: ["draft", "active", "archived"],
       org_status: ["active", "suspended"],
       product_status: ["draft", "published", "incomplete"],

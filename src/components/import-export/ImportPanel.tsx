@@ -1,33 +1,34 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useToast } from '@/hooks/useToast';
 import type { ImportResult, IoLog } from '@/hooks/useImportExport';
-import type { Attribute } from '@/lib/attributes';
-import type { Category } from '@/lib/categories';
 import { downloadCsv, parseCsv, toCsv } from '@/lib/csv';
 import { formatNumber } from '@/lib/format';
-import { validateImport, type ParseResult, type ParsedRow } from '@/lib/importExport';
+import {
+  ENTITIES, MODES, profileColumns, validateImport,
+  type ImportPayload, type IoEntity, type IoProfile, type ParseResult, type ParsedRow, type ProfileContext,
+} from '@/lib/importExport';
 import { cn } from '@/lib/utils';
 import type { Json } from '@/lib/types/database';
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const PREVIEW_LIMIT = 300;
-const BASE_COLS = ['sku', 'nombre', 'categoria_codigo', 'estado'];
+const PREVIEW_COLS = 6;
 
 type Filter = 'all' | 'new' | 'update' | 'error';
 
 export function ImportPanel({
-  attributes, categories, locales, canImport, fetchSkus, importRows, logOperation, onImported,
+  profiles, profileId, onProfileChange, ctx, canImport, fetchExistingKeys, importRows, logOperation,
 }: {
-  attributes: Attribute[];
-  categories: Category[];
-  locales: string[];
+  profiles: IoProfile[];               // solo perfiles que permiten importar
+  profileId: string | null;
+  onProfileChange: (id: string | null) => void;
+  ctx: ProfileContext;
   canImport: boolean;
-  fetchSkus: () => Promise<Set<string>>;
-  importRows: (rows: ParsedRow['payload'][], fileName: string, onProgress: (n: number) => void) => Promise<ImportResult[]>;
-  logOperation: (e: { type: IoLog['type']; file_name: string; status: IoLog['status']; rows_processed: number; rows_ok: number; rows_error: number; errors?: Json }) => Promise<void>;
-  onImported: () => void;
+  fetchExistingKeys: (e: IoEntity) => Promise<Set<string>>;
+  importRows: (p: IoProfile, rows: ImportPayload[], onProgress: (n: number) => void) => Promise<ImportResult[]>;
+  logOperation: (e: { type: IoLog['type']; entity: IoEntity; profile_id: string | null; file_name: string; status: IoLog['status']; rows_processed: number; rows_ok: number; rows_error: number; errors?: Json }) => Promise<void>;
 }) {
   const toast = useToast();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -38,6 +39,7 @@ export function ImportPanel({
   const [filter, setFilter] = useState<Filter>('all');
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [outcome, setOutcome] = useState<{ results: ImportResult[]; blocked: ParsedRow[] } | null>(null);
+  const profile = profiles.find((p) => p.id === profileId) ?? null;
 
   function clear() {
     setFile(null);
@@ -47,18 +49,19 @@ export function ImportPanel({
     if (inputRef.current) inputRef.current.value = '';
   }
 
+  // Al cambiar de perfil se descarta el archivo cargado
+  useEffect(() => clear(), [profileId]);
+
   async function load(f: File | undefined) {
-    if (!f) return;
+    if (!f || !profile) return;
     if (!/\.(csv|txt)$/i.test(f.name)) return toast('Formato no válido', 'Sube un archivo .csv.', 'error');
     if (f.size > MAX_BYTES) return toast('Archivo demasiado grande', 'El máximo es 10 MB. Divide el archivo en varias partes.', 'error');
     setFile(f);
     setOutcome(null);
     setReading(true);
     try {
-      const [text, skus] = await Promise.all([f.text(), fetchSkus()]);
-      setParsed(validateImport(parseCsv(text), {
-        attributes, categoryCodes: new Set(categories.map((c) => c.code)), existingSkus: skus, locales,
-      }));
+      const [text, keys] = await Promise.all([f.text(), fetchExistingKeys(profile.entity)]);
+      setParsed(validateImport(profile, parseCsv(text), { ...ctx, existingKeys: keys }));
     } catch (e) {
       toast('No se ha podido leer el archivo', (e as Error).message, 'error');
       clear();
@@ -68,30 +71,28 @@ export function ImportPanel({
   }
 
   async function confirm() {
-    if (!parsed || !file) return;
+    if (!parsed || !file || !profile) return;
     const ok = parsed.rows.filter((r) => r.status !== 'error');
     const blocked = parsed.rows.filter((r) => r.status === 'error');
     setProgress({ done: 0, total: ok.length });
-    const results = await importRows(ok.map((r) => r.payload), file.name, (done) => setProgress({ done, total: ok.length }));
+    const results = await importRows(profile, ok.map((r) => r.payload), (done) => setProgress({ done, total: ok.length }));
     setProgress(null);
 
     const created = results.filter((r) => r.result === 'created').length;
     const updated = results.filter((r) => r.result === 'updated').length;
-    const failed = results.filter((r) => r.result === 'error');
     const errors = [
-      ...blocked.map((r) => ({ line: r.line, sku: r.payload.sku, message: r.errors.join(' · ') })),
-      ...failed.map((r) => ({ line: r.line, sku: r.sku, message: r.message ?? 'Error' })),
+      ...blocked.map((r) => ({ line: r.line, key: r.key, message: r.errors.join(' · ') })),
+      ...results.filter((r) => r.result === 'error').map((r) => ({ line: r.line, key: r.key, message: r.message ?? 'Error' })),
     ].sort((a, b) => a.line - b.line);
     const okCount = created + updated;
     await logOperation({
-      type: 'import', file_name: file.name,
+      type: 'import', entity: profile.entity, profile_id: profile.id, file_name: file.name,
       status: errors.length ? (okCount ? 'completed_with_errors' : 'failed') : 'completed',
       rows_processed: parsed.rows.length, rows_ok: okCount, rows_error: errors.length,
       errors: errors.slice(0, 200),
     });
     setOutcome({ results, blocked });
     setParsed(null);
-    onImported();
     toast(okCount ? 'Importación completada' : 'Importación sin cambios',
       `${created} creado(s), ${updated} actualizado(s).${errors.length ? ` ${errors.length} fila(s) con error.` : ''}`,
       okCount ? 'info' : 'error');
@@ -100,10 +101,18 @@ export function ImportPanel({
   function downloadReport() {
     if (!outcome || !file) return;
     const rows = [
-      ...outcome.blocked.map((r) => [r.line, r.payload.sku, 'bloqueada', r.errors.join(' · ')]),
-      ...outcome.results.map((r) => [r.line, r.sku, r.result === 'created' ? 'creado' : r.result === 'updated' ? 'actualizado' : 'error', r.message ?? '']),
+      ...outcome.blocked.map((r) => [r.line, r.key, 'bloqueada', r.errors.join(' · ')]),
+      ...outcome.results.map((r) => [r.line, r.key, r.result === 'created' ? 'creado' : r.result === 'updated' ? 'actualizado' : 'error', r.message ?? '']),
     ].sort((a, b) => Number(a[0]) - Number(b[0]));
-    downloadCsv(`informe-${file.name.replace(/\.(csv|txt)$/i, '')}.csv`, toCsv(['fila', 'sku', 'resultado', 'detalle'], rows));
+    downloadCsv(`informe-${file.name.replace(/\.(csv|txt)$/i, '')}.csv`, toCsv(['fila', 'clave', 'resultado', 'detalle'], rows));
+  }
+
+  if (!profiles.length) {
+    return (
+      <div className="activity-time" style={{ padding: '12px 0' }}>
+        Para importar necesitas un perfil que permita importar. Créalo en la pestaña <strong>Perfiles</strong>.
+      </div>
+    );
   }
 
   const counts = parsed ? {
@@ -112,50 +121,71 @@ export function ImportPanel({
     error: parsed.rows.filter((r) => r.status === 'error').length,
   } : { new: 0, update: 0, error: 0 };
   const importable = counts.new + counts.update;
-  const extraCols = parsed ? parsed.columns.filter((c) => !BASE_COLS.includes(c) && c !== 'categoria_nombre' && !parsed.ignoredColumns.includes(c)).slice(0, 4) : [];
+  const previewCols = parsed ? parsed.columns.filter(Boolean).slice(0, PREVIEW_COLS) : [];
   const visible = parsed ? parsed.rows.filter((r) => filter === 'all' || r.status === filter) : [];
+  const columns = profile ? profileColumns(profile, ctx) : [];
 
   return (
     <div>
-      {!file ? (
-        <div className={cn('ie-drop-zone', dragOver && 'drag-over')} role="button" tabIndex={0}
-          onClick={() => inputRef.current?.click()}
-          onKeyDown={(e) => e.key === 'Enter' && inputRef.current?.click()}
-          onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
-          onDragLeave={() => setDragOver(false)}
-          onDrop={(e) => { e.preventDefault(); setDragOver(false); load(e.dataTransfer.files[0]); }}>
-          <div className="ie-drop-zone-icon">⇅</div>
-          <div className="ie-drop-zone-text">Arrastra tu CSV aquí o haz clic para seleccionar</div>
-          <div className="ie-drop-zone-sub">CSV exportado con la plantilla del módulo · separador ; o , · máx. 10 MB</div>
+      <div className="modal-grid-2" style={{ marginBottom: 16, alignItems: 'end' }}>
+        <div className="mf-group">
+          <label className="mf-label" htmlFor="imp-profile">Perfil de importación</label>
+          <select className="mf-select" id="imp-profile" value={profileId ?? ''} disabled={Boolean(progress)}
+            onChange={(e) => onProfileChange(e.target.value || null)}>
+            <option value="">Selecciona un perfil…</option>
+            {profiles.map((p) => <option key={p.id} value={p.id}>{ENTITIES[p.entity].label} · {p.name}</option>)}
+          </select>
         </div>
-      ) : (
-        <div className="ie-file-loaded" style={{ display: 'flex' }}>
-          <span style={{ fontSize: 20 }}>📄</span>
-          <span className="ie-file-loaded-name">
-            {file.name} ({file.size > 1024 ? `${formatNumber(Math.round(file.size / 1024))} KB` : `${file.size} B`})
-          </span>
-          {!progress && <button className="ie-file-remove" onClick={clear} aria-label="Quitar archivo">✕</button>}
-        </div>
+        {profile && (
+          <div className="mf-hint" style={{ paddingBottom: 8 }}>
+            {MODES.find((m) => m.value === profile.mode)?.label} · {columns.length} columnas permitidas
+          </div>
+        )}
+      </div>
+
+      {profile && (
+        <>
+          <div className="ie-cols-preview" style={{ marginBottom: 16 }}>
+            {columns.map((c) => (
+              <span key={c.header} className={cn('ie-col-chip', c.field?.locked || c.requiredNew ? 'ie-col-required' : 'ie-col-optional')}>
+                {c.field?.locked ? '🔑 ' : c.requiredNew ? '★ ' : ''}{c.header}
+              </span>
+            ))}
+          </div>
+
+          {!file ? (
+            <div className={cn('ie-drop-zone', dragOver && 'drag-over')} role="button" tabIndex={0}
+              onClick={() => inputRef.current?.click()}
+              onKeyDown={(e) => e.key === 'Enter' && inputRef.current?.click()}
+              onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+              onDragLeave={() => setDragOver(false)}
+              onDrop={(e) => { e.preventDefault(); setDragOver(false); load(e.dataTransfer.files[0]); }}>
+              <div className="ie-drop-zone-icon">⇅</div>
+              <div className="ie-drop-zone-text">Arrastra tu CSV aquí o haz clic para seleccionar</div>
+              <div className="ie-drop-zone-sub">Debe tener las columnas del perfil «{profile.name}» · separador ; o , · máx. 10 MB</div>
+            </div>
+          ) : (
+            <div className="ie-file-loaded" style={{ display: 'flex' }}>
+              <span style={{ fontSize: 20 }}>📄</span>
+              <span className="ie-file-loaded-name">
+                {file.name} ({file.size > 1024 ? `${formatNumber(Math.round(file.size / 1024))} KB` : `${file.size} B`})
+              </span>
+              {!progress && <button className="ie-file-remove" onClick={clear} aria-label="Quitar archivo">✕</button>}
+            </div>
+          )}
+          <input ref={inputRef} type="file" accept=".csv,.txt,text/csv" style={{ display: 'none' }} onChange={(e) => load(e.target.files?.[0])} />
+        </>
       )}
-      <input ref={inputRef} type="file" accept=".csv,.txt,text/csv" style={{ display: 'none' }} onChange={(e) => load(e.target.files?.[0])} />
 
       {reading && <div className="activity-time" style={{ padding: '12px 0' }}>Leyendo y validando el archivo…</div>}
-
-      {parsed?.fatal && (
-        <div className="mf-error" style={{ padding: '12px 0' }}>{parsed.fatal}</div>
-      )}
+      {parsed?.fatal && <div className="mf-error" style={{ padding: '12px 0' }}>{parsed.fatal}</div>}
 
       {parsed && !parsed.fatal && (
         <div>
-          {parsed.ignoredColumns.length > 0 && (
-            <div style={{ fontSize: 12, color: 'var(--warning)', padding: '8px 12px', background: 'rgba(245,158,11,.08)', borderRadius: 8, marginBottom: 14 }}>
-              ⚠ Columnas que se ignorarán (no son atributos activos o idiomas configurados): {parsed.ignoredColumns.join(', ')}
-            </div>
-          )}
           <div className="ie-summary">
             {([
-              ['new', 'var(--success)', 'listas para importar'],
-              ['update', 'var(--warning)', 'actualizarán producto existente'],
+              ['new', 'var(--success)', 'nuevos'],
+              ['update', 'var(--warning)', 'actualizarán un registro existente'],
               ['error', 'var(--danger)', 'bloqueadas por errores'],
             ] as const).map(([k, color, label]) => (
               <button key={k} className="ie-summary-chip" type="button"
@@ -170,12 +200,9 @@ export function ImportPanel({
             <table className="ie-preview-table">
               <thead>
                 <tr>
-                  <th />
-                  <th>Fila</th>
-                  {BASE_COLS.map((c) => <th key={c}>{c}</th>)}
-                  {extraCols.map((c) => <th key={c}>{c}</th>)}
-                  <th>Estado</th>
-                  <th>Detalle</th>
+                  <th /><th>Fila</th>
+                  {previewCols.map((c) => <th key={c}>{c}</th>)}
+                  <th>Estado</th><th>Detalle</th>
                 </tr>
               </thead>
               <tbody>
@@ -183,13 +210,13 @@ export function ImportPanel({
                   <tr key={r.line} className={r.status === 'new' ? 'ie-row-ok' : r.status === 'update' ? 'ie-row-update' : 'ie-row-error'}>
                     <td className="ie-row-status">{r.status === 'new' ? '🟢' : r.status === 'update' ? '🟡' : '🔴'}</td>
                     <td style={{ fontSize: 11, color: 'var(--text-muted)' }}>{r.line}</td>
-                    {[...BASE_COLS, ...extraCols].map((c) => (
+                    {previewCols.map((c) => (
                       <td key={c} style={{ fontSize: 11, fontFamily: 'var(--font-dm-mono)', maxWidth: 160, overflow: 'hidden', textOverflow: 'ellipsis' }} title={r.cells[c]}>
                         {r.cells[c] || '—'}
                       </td>
                     ))}
                     <td>
-                      {r.status === 'new' ? <span className="tag tag-green">Nueva</span>
+                      {r.status === 'new' ? <span className="tag tag-green">Nuevo</span>
                         : r.status === 'update' ? <span className="tag tag-amber">Actualizar</span>
                           : <span className="tag tag-red">Bloqueada</span>}
                     </td>
@@ -213,7 +240,7 @@ export function ImportPanel({
               {progress ? `Importando ${formatNumber(progress.done)} / ${formatNumber(progress.total)}…` : `✓ Confirmar importación (${formatNumber(importable)})`}
             </button>
             <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-              {!canImport ? 'Tu rol no permite importar productos.'
+              {!canImport ? 'Tu rol no permite importar estos datos.'
                 : counts.error ? `${counts.error} fila(s) bloqueada(s) no se importarán.` : 'Todas las filas son válidas.'}
             </span>
           </div>

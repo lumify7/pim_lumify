@@ -1,80 +1,178 @@
 /**
- * Lógica pura de Import / Export de productos (sin React ni Supabase),
- * para poder probarla de forma aislada.
+ * Import / Export por perfiles (lógica pura, sin React ni Supabase).
  *
- * Formato de columnas:
- *   sku, nombre, categoria_codigo, categoria_nombre (informativa), estado,
- *   <codigo_atributo>            → valor (idioma principal si es traducible)
- *   <codigo_atributo>@EN         → traducción en EN (solo atributos traducibles)
- * En la plantilla las cabeceras llevan " [REQUERIDO]" y "(opc1|opc2)" como
- * ayuda; al importar se ignoran.
+ * Un perfil define, para una entidad (productos, categorías, atributos u
+ * opciones de atributo), qué columnas lleva el archivo, en qué idiomas y con
+ * qué alcance. Al importar, el archivo se valida contra el perfil: columnas
+ * que no pertenecen al perfil hacen que se rechace.
+ *
+ * Cabeceras: solo códigos. Las traducciones usan sufijo "@IDIOMA"
+ * (descripcion@EN). Las líneas que empiezan por "#" se ignoran.
  */
 import type { Json } from '@/lib/types/database';
-import type { Attribute, AttributeOption } from '@/lib/attributes';
+import type { Attribute, AttributeGroup, AttributeOption, AttributeType } from '@/lib/attributes';
+import type { Category, CategoryTree } from '@/lib/categories';
 
-export type TemplateColumn = {
-  key: string;            // cabecera limpia: "sku", "color", "descripcion@EN"
-  header: string;         // cabecera de la plantilla (con ayudas)
-  required: boolean;
-  attribute?: Attribute;
-  locale?: string;        // solo atributos traducibles
+// ─── Tipos ──────────────────────────────────────────────────────────
+export type IoEntity = 'products' | 'categories' | 'attributes' | 'attribute_options';
+export type IoMode = 'upsert' | 'create' | 'update';
+export type IoUsage = 'both' | 'export' | 'import';
+
+export type ProfileConfig = {
+  fields?: string[];           // columnas base elegidas (además de las fijas)
+  attribute_codes?: string[];  // productos: atributos; opciones: atributos incluidos (vacío = todos)
+  locales?: string[];          // idiomas de traducción adicionales
+  tree_id?: string | null;     // categorías y productos: árbol
+  category_id?: string | null; // productos: categoría (incluye subcategorías)
+  group_ids?: string[];        // atributos: grupos incluidos (vacío = todos)
 };
 
-export type ImportAttribute = Pick<Attribute, 'id' | 'code' | 'name' | 'type' | 'options' | 'is_localizable' | 'is_required' | 'status'>;
-
-export const FIXED_COLUMNS = ['sku', 'nombre', 'categoria_codigo', 'categoria_nombre', 'estado'] as const;
-const FIXED_ALIASES: Record<string, (typeof FIXED_COLUMNS)[number]> = {
-  sku: 'sku', nombre: 'nombre', name: 'nombre',
-  categoria_codigo: 'categoria_codigo', category_code: 'categoria_codigo', categoria: 'categoria_codigo',
-  categoria_nombre: 'categoria_nombre', category_name: 'categoria_nombre',
-  estado: 'estado', status: 'estado',
+export type IoProfile = {
+  id: string; name: string; description: string | null; entity: IoEntity; usage: IoUsage; mode: IoMode;
+  config: ProfileConfig; updated_at: string;
 };
 
-export const STATUS_ALIASES: Record<string, 'draft' | 'incomplete' | 'published'> = {
-  draft: 'draft', borrador: 'draft',
-  incomplete: 'incomplete', incompleto: 'incomplete',
-  published: 'published', publicado: 'published',
+export type FieldKind = 'text' | 'bool' | 'enum';
+export type FieldDef = {
+  key: string;            // cabecera
+  label: string;
+  payload: string;        // clave en la fila enviada a la base de datos
+  kind: FieldKind;
+  values?: Record<string, string>; // enum: texto aceptado → valor
+  locked?: boolean;       // siempre incluida (clave)
+  requiredNew?: boolean;  // obligatoria al crear
+  localized?: boolean;    // admite columnas @IDIOMA (van a `labels`)
 };
 
-const MAX_HINT_OPTIONS = 12;
+const BOOL_TRUE = ['si', 'sí', 'yes', 'true', '1', 's', 'y', 'x'];
+const BOOL_FALSE = ['no', 'false', '0', 'n'];
+const LIFECYCLE = { draft: 'draft', borrador: 'draft', active: 'active', activo: 'active', archived: 'archived', archivado: 'archived' };
+const PRODUCT_STATUS = { draft: 'draft', borrador: 'draft', incomplete: 'incomplete', incompleto: 'incomplete', published: 'published', publicado: 'published' };
+const ATTR_TYPES: AttributeType[] = ['text', 'text_multiline', 'decimal', 'integer', 'boolean', 'select', 'multiselect', 'date', 'url', 'image'];
+const LEVELS = { product: 'product', producto: 'product', sku: 'sku', inheritable: 'inheritable', heredable: 'inheritable' };
 
-/** Columnas de la plantilla para los atributos elegidos y los idiomas de traducción. */
-export function buildTemplateColumns(attributes: Attribute[], locales: string[], primary: string): TemplateColumn[] {
-  const fixed: TemplateColumn[] = [
-    { key: 'sku', header: 'sku [REQUERIDO]', required: true },
-    { key: 'nombre', header: 'nombre [REQUERIDO]', required: true },
-    { key: 'categoria_codigo', header: 'categoria_codigo [REQUERIDO]', required: true },
-    { key: 'categoria_nombre', header: 'categoria_nombre', required: false },
-    { key: 'estado', header: 'estado (draft|incomplete|published)', required: false },
-  ];
-  const cols: TemplateColumn[] = [];
-  for (const a of attributes) {
-    const opts = a.options.map((o) => o.value);
-    const hint = opts.length
-      ? ` (${opts.slice(0, MAX_HINT_OPTIONS).join('|')}${opts.length > MAX_HINT_OPTIONS ? '|…' : ''})`
-      : a.type === 'boolean' ? ' (si|no)' : a.type === 'date' ? ' (AAAA-MM-DD)' : '';
-    cols.push({ key: a.code, header: `${a.code}${a.is_required ? ' [REQUERIDO]' : ''}${hint}`, required: a.is_required, attribute: a, locale: a.is_localizable ? primary : undefined });
-    if (a.is_localizable) {
-      for (const l of locales.filter((x) => x !== primary)) {
-        cols.push({ key: `${a.code}@${l}`, header: `${a.code}@${l}`, required: false, attribute: a, locale: l });
-      }
+export const ENTITIES: Record<IoEntity, { label: string; icon: string; description: string; fields: FieldDef[] }> = {
+  products: {
+    label: 'Productos', icon: '◉', description: 'Fichas de producto con los atributos que elijas',
+    fields: [
+      { key: 'sku', label: 'SKU', payload: 'sku', kind: 'text', locked: true },
+      { key: 'nombre', label: 'Nombre', payload: 'name', kind: 'text', requiredNew: true },
+      { key: 'categoria_codigo', label: 'Código de categoría', payload: 'category_code', kind: 'text', requiredNew: true },
+      { key: 'estado', label: 'Estado', payload: 'status', kind: 'enum', values: PRODUCT_STATUS },
+    ],
+  },
+  categories: {
+    label: 'Categorías', icon: '◫', description: 'Árboles y jerarquía de categorías',
+    fields: [
+      { key: 'codigo', label: 'Código', payload: 'code', kind: 'text', locked: true },
+      { key: 'nombre', label: 'Nombre', payload: 'name', kind: 'text', requiredNew: true },
+      { key: 'codigo_padre', label: 'Código del padre', payload: 'parent_code', kind: 'text' },
+      { key: 'arbol', label: 'Árbol', payload: 'tree', kind: 'text' },
+      { key: 'descripcion', label: 'Descripción', payload: 'description', kind: 'text' },
+      { key: 'estado', label: 'Estado', payload: 'status', kind: 'enum', values: LIFECYCLE },
+    ],
+  },
+  attributes: {
+    label: 'Atributos', icon: '◈', description: 'Definición de atributos y sus propiedades',
+    fields: [
+      { key: 'codigo', label: 'Código', payload: 'code', kind: 'text', locked: true },
+      { key: 'nombre', label: 'Nombre', payload: 'name', kind: 'text', requiredNew: true, localized: true },
+      { key: 'tipo', label: 'Tipo de dato', payload: 'type', kind: 'enum', values: Object.fromEntries(ATTR_TYPES.map((t) => [t, t])) },
+      { key: 'grupo', label: 'Grupo', payload: 'group', kind: 'text' },
+      { key: 'nivel', label: 'Nivel', payload: 'level', kind: 'enum', values: LEVELS },
+      { key: 'estado', label: 'Estado', payload: 'status', kind: 'enum', values: LIFECYCLE },
+      { key: 'descripcion', label: 'Descripción', payload: 'description', kind: 'text' },
+      { key: 'obligatorio', label: 'Obligatorio', payload: 'is_required', kind: 'bool' },
+      { key: 'filtrable', label: 'Filtrable', payload: 'is_filterable', kind: 'bool' },
+      { key: 'visible_pdp', label: 'Visible en PDP', payload: 'is_pdp_visible', kind: 'bool' },
+      { key: 'exportable', label: 'Exportable', payload: 'is_exportable', kind: 'bool' },
+      { key: 'traducible', label: 'Traducible', payload: 'is_localizable', kind: 'bool' },
+    ],
+  },
+  attribute_options: {
+    label: 'Opciones de atributo', icon: '☰', description: 'Valores de los atributos select y multiselect',
+    fields: [
+      { key: 'atributo', label: 'Código del atributo', payload: 'attribute_code', kind: 'text', locked: true },
+      { key: 'valor', label: 'Valor interno', payload: 'value', kind: 'text', locked: true },
+      { key: 'etiqueta', label: 'Etiqueta', payload: 'label', kind: 'text', localized: true },
+    ],
+  },
+};
+
+export const MODES: { value: IoMode; label: string }[] = [
+  { value: 'upsert', label: 'Crear y actualizar' },
+  { value: 'create', label: 'Solo crear nuevos' },
+  { value: 'update', label: 'Solo actualizar existentes' },
+];
+export const USAGES: { value: IoUsage; label: string }[] = [
+  { value: 'both', label: 'Exportar e importar' },
+  { value: 'export', label: 'Solo exportar' },
+  { value: 'import', label: 'Solo importar' },
+];
+
+export type Column = {
+  header: string;
+  field?: FieldDef;           // columna base
+  attribute?: Attribute;      // columna de atributo (productos)
+  locale?: string;            // traducción (@IDIOMA) o idioma del valor traducible
+  requiredNew: boolean;
+};
+
+export type ProfileContext = {
+  attributes: Attribute[];
+  groups: AttributeGroup[];
+  categories: Category[];
+  trees: CategoryTree[];
+  primary: string;
+  locales: string[];          // configurados (el primero es el principal)
+};
+
+/** Idiomas de traducción del perfil que siguen configurados en la empresa. */
+export function profileLocales(p: Pick<IoProfile, 'config'>, ctx: Pick<ProfileContext, 'locales' | 'primary'>) {
+  return (p.config.locales ?? []).filter((l) => l !== ctx.primary && ctx.locales.includes(l));
+}
+
+/** Atributos de un perfil de productos (en el orden guardado, ignorando los borrados o archivados). */
+export function profileAttributes(p: Pick<IoProfile, 'config'>, attributes: Attribute[]) {
+  const byCode = new Map(attributes.map((a) => [a.code, a]));
+  return (p.config.attribute_codes ?? []).map((c) => byCode.get(c)).filter((a): a is Attribute => Boolean(a && a.status !== 'archived'));
+}
+
+/** Columnas del archivo para un perfil. */
+export function profileColumns(p: Pick<IoProfile, 'entity' | 'config'>, ctx: ProfileContext): Column[] {
+  const spec = ENTITIES[p.entity];
+  const chosen = new Set(p.config.fields ?? spec.fields.map((f) => f.key));
+  const extra = profileLocales(p, ctx);
+  const cols: Column[] = [];
+  for (const f of spec.fields) {
+    if (!f.locked && !chosen.has(f.key)) continue;
+    cols.push({ header: f.key, field: f, requiredNew: Boolean(f.requiredNew) });
+    if (f.localized) extra.forEach((l) => cols.push({ header: `${f.key}@${l}`, field: f, locale: l, requiredNew: false }));
+  }
+  if (p.entity === 'products') {
+    for (const a of profileAttributes(p, ctx.attributes)) {
+      cols.push({ header: a.code, attribute: a, locale: a.is_localizable ? ctx.primary : undefined, requiredNew: false });
+      if (a.is_localizable) extra.forEach((l) => cols.push({ header: `${a.code}@${l}`, attribute: a, locale: l, requiredNew: false }));
     }
   }
-  return [...fixed, ...cols];
+  return cols;
 }
 
-/** Línea de instrucciones (comentario "#", se ignora al importar). */
-export function templateInstructions(primary: string) {
-  return '# INSTRUCCIONES: rellena una fila por producto. sku y nombre son obligatorios (nombre solo para productos nuevos). '
-    + `Las celdas vacías no modifican nada. Varios valores: separa con |. Sí/no: si o no. Decimales con coma o punto. `
-    + `Las columnas sin @ de los campos traducibles se guardan en ${primary}. Las líneas que empiezan por # se ignoran.`;
-}
-
-/** "color [REQUERIDO] (a|b)" → "color"; "descripcion@en" → "descripcion@EN" */
-export function cleanHeader(raw: string) {
-  const base = raw.replace(/\s*\[requerido\]/i, '').replace(/\s*\([^)]*\)\s*$/, '').trim().toLowerCase();
-  const at = base.indexOf('@');
-  return at === -1 ? base : `${base.slice(0, at)}@${base.slice(at + 1).toUpperCase()}`;
+/** Comentarios de la plantilla vacía: instrucciones y valores válidos (fuera de la cabecera). */
+export function templateComments(p: IoProfile, ctx: ProfileContext): string[] {
+  const cols = profileColumns(p, ctx);
+  const req = cols.filter((c) => c.requiredNew).map((c) => c.header);
+  const key = cols.filter((c) => c.field?.locked).map((c) => c.header).join(' + ');
+  const lines = [
+    `# Perfil: ${p.name} · ${ENTITIES[p.entity].label} · ${MODES.find((m) => m.value === p.mode)?.label}`,
+    `# Clave: ${key}.${req.length ? ` Obligatorio para registros nuevos: ${req.join(', ')}.` : ''} Las celdas vacías no modifican nada.`,
+    '# Sí/no: si o no. Varios valores: separados por |. Decimales con coma o punto. Fechas AAAA-MM-DD. Las líneas con # se ignoran.',
+  ];
+  const withOptions = cols.filter((c) => c.attribute && c.attribute.options.length && !c.header.includes('@'));
+  if (withOptions.length) {
+    lines.push('# Los valores válidos de los atributos de opciones se pueden exportar con un perfil de "Opciones de atributo".');
+  }
+  return lines;
 }
 
 // ─── Conversión de celdas ───────────────────────────────────────────
@@ -90,7 +188,7 @@ function matchOption(options: AttributeOption[], raw: string): string | null {
 
 export function parseNumber(raw: string): number | null {
   let s = raw.trim().replace(/\s/g, '').replace(/€$/, '');
-  if (s.includes(',') && s.includes('.')) s = s.replace(/\./g, '').replace(',', '.'); // 1.234,5
+  if (s.includes(',') && s.includes('.')) s = s.replace(/\./g, '').replace(',', '.');
   else s = s.replace(',', '.');
   if (!/^-?\d+(\.\d+)?$/.test(s)) return null;
   return Number(s);
@@ -108,8 +206,15 @@ export function parseDate(raw: string): string | null {
   return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 }
 
-/** Convierte una celda al valor jsonb del atributo, o devuelve un error legible. */
-export function convertCell(a: ImportAttribute, raw: string): { value: Json } | { error: string } {
+export function parseBool(raw: string): boolean | null {
+  const l = raw.trim().toLowerCase();
+  if (BOOL_TRUE.includes(l)) return true;
+  if (BOOL_FALSE.includes(l)) return false;
+  return null;
+}
+
+/** Celda → valor jsonb del atributo (productos). */
+export function convertCell(a: Pick<Attribute, 'code' | 'type' | 'options'>, raw: string): { value: Json } | { error: string } {
   const s = raw.trim();
   switch (a.type) {
     case 'integer': {
@@ -121,10 +226,8 @@ export function convertCell(a: ImportAttribute, raw: string): { value: Json } | 
       return n !== null ? { value: n } : { error: `"${a.code}": "${s}" no es un número` };
     }
     case 'boolean': {
-      const l = s.toLowerCase();
-      if (['si', 'sí', 'yes', 'true', '1', 's', 'y', 'x'].includes(l)) return { value: true };
-      if (['no', 'false', '0', 'n'].includes(l)) return { value: false };
-      return { error: `"${a.code}": usa "si" o "no" (no "${s}")` };
+      const b = parseBool(s);
+      return b !== null ? { value: b } : { error: `"${a.code}": usa "si" o "no" (no "${s}")` };
     }
     case 'date': {
       const d = parseDate(s);
@@ -135,7 +238,7 @@ export function convertCell(a: ImportAttribute, raw: string): { value: Json } | 
     case 'select': {
       if (!a.options.length) return { value: s };
       const v = matchOption(a.options, s);
-      return v ? { value: v } : { error: `"${a.code}": "${s}" no es una opción válida (${a.options.slice(0, 8).map((o) => o.value).join(', ')}${a.options.length > 8 ? '…' : ''})` };
+      return v ? { value: v } : { error: `"${a.code}": "${s}" no es una opción válida` };
     }
     case 'multiselect': {
       const parts = s.split('|').map((p) => p.trim()).filter(Boolean);
@@ -153,7 +256,7 @@ export function convertCell(a: ImportAttribute, raw: string): { value: Json } | 
   }
 }
 
-/** Valor jsonb → texto de celda para exportar (formato que luego se puede reimportar). */
+/** Valor jsonb → texto de celda (reimportable). */
 export function formatCell(a: Pick<Attribute, 'type'>, value: Json | undefined): string {
   if (value === undefined || value === null) return '';
   if (Array.isArray(value)) return value.map(String).join('|');
@@ -162,113 +265,303 @@ export function formatCell(a: Pick<Attribute, 'type'>, value: Json | undefined):
   return String(value);
 }
 
-// ─── Validación del CSV a importar ──────────────────────────────────
-export type RowStatus = 'new' | 'update' | 'error';
-export type ImportPayloadRow = {
-  line: number; sku: string; name?: string; category_code?: string; status?: string;
-  values: { code: string; locale?: string; value: Json }[];
+/** "Color [REQUERIDO] (a|b)" → "color"; "descripcion@en" → "descripcion@EN" */
+export function cleanHeader(raw: string) {
+  const base = raw.replace(/\s*\[requerido\]/i, '').replace(/\s*\([^)]*\)\s*$/, '').trim().toLowerCase();
+  const at = base.indexOf('@');
+  return at === -1 ? base : `${base.slice(0, at)}@${base.slice(at + 1).toUpperCase()}`;
+}
+
+// ─── Exportación ────────────────────────────────────────────────────
+export type ExportProduct = {
+  id: string; sku: string; name: string; status: string; category_id: string | null;
+  values: Record<string, Json>; // `${attributeId}|${locale}`
 };
+
+/** Categorías incluidas en el alcance de un perfil (vacío = sin límite). */
+export function scopeCategoryIds(p: Pick<IoProfile, 'entity' | 'config'>, categories: Category[]): Set<string> | null {
+  if (p.config.category_id) {
+    const out = new Set([p.config.category_id]);
+    let grew = true;
+    while (grew) {
+      grew = false;
+      for (const c of categories) if (c.parent_id && out.has(c.parent_id) && !out.has(c.id)) { out.add(c.id); grew = true; }
+    }
+    return out;
+  }
+  if (p.config.tree_id) return new Set(categories.filter((c) => c.tree_id === p.config.tree_id).map((c) => c.id));
+  return null;
+}
+
+function orderedCategories(categories: Category[]) {
+  const children = new Map<string | null, Category[]>();
+  categories.forEach((c) => children.set(c.parent_id, [...(children.get(c.parent_id) ?? []), c]));
+  const ids = new Set(categories.map((c) => c.id));
+  const out: Category[] = [];
+  const walk = (parent: string | null) => (children.get(parent) ?? [])
+    .sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name))
+    .forEach((c) => { out.push(c); walk(c.id); });
+  walk(null);
+  categories.filter((c) => c.parent_id && !ids.has(c.parent_id)).forEach((c) => { if (!out.includes(c)) { out.push(c); walk(c.id); } });
+  return out;
+}
+
+/** Filas de datos para exportar con un perfil. */
+export function exportRows(p: IoProfile, ctx: ProfileContext, products: ExportProduct[] = []): string[][] {
+  const cols = profileColumns(p, ctx);
+  const catById = new Map(ctx.categories.map((c) => [c.id, c]));
+  const treeName = (id: string) => ctx.trees.find((t) => t.id === id)?.name ?? '';
+  const groupName = (id: string | null) => ctx.groups.find((g) => g.id === id)?.name ?? '';
+  const yes = (b: boolean) => (b ? 'si' : 'no');
+
+  if (p.entity === 'products') {
+    return products.map((prod) => cols.map((c) => {
+      if (c.attribute) return formatCell(c.attribute, prod.values[`${c.attribute.id}|${c.attribute.is_localizable ? c.locale : ''}`]);
+      switch (c.field!.key) {
+        case 'sku': return prod.sku;
+        case 'nombre': return prod.name;
+        case 'categoria_codigo': return catById.get(prod.category_id ?? '')?.code ?? '';
+        case 'estado': return prod.status;
+        default: return '';
+      }
+    }));
+  }
+  if (p.entity === 'categories') {
+    const scope = scopeCategoryIds(p, ctx.categories);
+    return orderedCategories(ctx.categories.filter((c) => !scope || scope.has(c.id))).map((cat) => cols.map((c) => {
+      switch (c.field!.key) {
+        case 'codigo': return cat.code;
+        case 'nombre': return cat.name;
+        case 'codigo_padre': return catById.get(cat.parent_id ?? '')?.code ?? '';
+        case 'arbol': return treeName(cat.tree_id);
+        case 'descripcion': return cat.description ?? '';
+        case 'estado': return cat.status;
+        default: return '';
+      }
+    }));
+  }
+  if (p.entity === 'attributes') {
+    const groups = p.config.group_ids?.length ? new Set(p.config.group_ids) : null;
+    return ctx.attributes.filter((a) => !groups || groups.has(a.group_id ?? '')).map((a) => cols.map((c) => {
+      if (c.locale) return a.labels[c.locale] ?? '';
+      switch (c.field!.key) {
+        case 'codigo': return a.code;
+        case 'nombre': return a.name;
+        case 'tipo': return a.type;
+        case 'grupo': return groupName(a.group_id);
+        case 'nivel': return a.level;
+        case 'estado': return a.status;
+        case 'descripcion': return a.description ?? '';
+        case 'obligatorio': return yes(a.is_required);
+        case 'filtrable': return yes(a.is_filterable);
+        case 'visible_pdp': return yes(a.is_pdp_visible);
+        case 'exportable': return yes(a.is_exportable);
+        case 'traducible': return yes(a.is_localizable);
+        default: return '';
+      }
+    }));
+  }
+  // attribute_options
+  const scope = p.config.attribute_codes?.length ? new Set(p.config.attribute_codes) : null;
+  return ctx.attributes
+    .filter((a) => (a.type === 'select' || a.type === 'multiselect') && (!scope || scope.has(a.code)))
+    .flatMap((a) => a.options.map((o) => cols.map((c) => {
+      if (c.locale) return o.labels?.[c.locale] ?? '';
+      return c.field!.key === 'atributo' ? a.code : c.field!.key === 'valor' ? o.value : o.label;
+    })));
+}
+
+// ─── Validación de un archivo contra un perfil ─────────────────────
+export type RowStatus = 'new' | 'update' | 'error';
+export type ImportPayload = { line: number } & Record<string, Json>;
 export type ParsedRow = {
   line: number;
+  key: string;
   cells: Record<string, string>;
   status: RowStatus;
   errors: string[];
   warnings: string[];
-  payload: ImportPayloadRow;
+  payload: ImportPayload;
 };
-export type ParseResult = {
-  rows: ParsedRow[];
-  columns: string[];
-  ignoredColumns: string[];  // cabeceras que no corresponden a nada
-  fatal: string | null;      // error que impide importar el archivo
-};
+export type ParseResult = { rows: ParsedRow[]; columns: string[]; fatal: string | null };
 
-export function validateImport(
-  table: { headers: string[]; rows: string[][] },
-  ctx: {
-    attributes: ImportAttribute[];
-    categoryCodes: Set<string>;
-    existingSkus: Set<string>;
-    locales: string[];
-  },
-): ParseResult {
-  const columns = table.headers.map(cleanHeader);
-  const attrByCode = new Map(ctx.attributes.map((a) => [a.code, a]));
-  const ignoredColumns: string[] = [];
-  type ColDef = { kind: 'fixed'; name: (typeof FIXED_COLUMNS)[number] } | { kind: 'attr'; attr: ImportAttribute; locale?: string } | { kind: 'ignore' };
-  const defs: ColDef[] = columns.map((c) => {
-    if (FIXED_ALIASES[c]) return { kind: 'fixed', name: FIXED_ALIASES[c] };
-    const [code, locale] = c.split('@');
-    const attr = attrByCode.get(code);
-    if (!attr || attr.status === 'archived') { ignoredColumns.push(c); return { kind: 'ignore' }; }
-    if (locale) {
-      if (!attr.is_localizable || !ctx.locales.includes(locale)) { ignoredColumns.push(c); return { kind: 'ignore' }; }
-      return { kind: 'attr', attr, locale };
-    }
-    return { kind: 'attr', attr };
-  });
-
-  if (!defs.some((d) => d.kind === 'fixed' && d.name === 'sku')) {
-    return { rows: [], columns, ignoredColumns, fatal: 'El archivo no tiene la columna "sku". Usa la plantilla descargada desde este módulo.' };
-  }
-  const dupColumns = columns.filter((c, i) => columns.indexOf(c) !== i && defs[i].kind !== 'ignore');
-  if (dupColumns.length) {
-    return { rows: [], columns, ignoredColumns, fatal: `Columnas repetidas: ${Array.from(new Set(dupColumns)).join(', ')}` };
-  }
-
-  const seen = new Map<string, number>();
-  const rows: ParsedRow[] = table.rows.map((cellsArr, i) => {
-    const line = i + 2; // +1 cabecera, +1 base 1 (sin contar comentarios)
-    const cells: Record<string, string> = {};
-    columns.forEach((c, ci) => (cells[c] = (cellsArr[ci] ?? '').trim()));
-    const errors: string[] = [];
-    const warnings: string[] = [];
-    const payload: ImportPayloadRow = { line, sku: '', values: [] };
-
-    defs.forEach((d, ci) => {
-      const raw = (cellsArr[ci] ?? '').trim();
-      if (d.kind === 'fixed') {
-        if (d.name === 'sku') payload.sku = raw;
-        else if (d.name === 'nombre' && raw) payload.name = raw;
-        else if (d.name === 'categoria_codigo' && raw) payload.category_code = raw;
-        else if (d.name === 'estado' && raw) {
-          const st = STATUS_ALIASES[raw.toLowerCase()];
-          if (st) payload.status = st;
-          else errors.push(`"estado": "${raw}" no es válido (draft, incomplete o published)`);
-        }
-        return;
-      }
-      if (d.kind !== 'attr' || !raw) return;
-      const r = convertCell(d.attr, raw);
-      if ('error' in r) errors.push(r.error);
-      else payload.values.push({ code: d.attr.code, ...(d.locale ? { locale: d.locale } : {}), value: r.value });
-    });
-
-    const exists = payload.sku ? ctx.existingSkus.has(payload.sku) : false;
-    if (!payload.sku) errors.push('"sku" es obligatorio');
-    else if (seen.has(payload.sku)) errors.push(`SKU repetido en el archivo (también en la línea ${seen.get(payload.sku)})`);
-    else seen.set(payload.sku, line);
-    if (!exists) {
-      if (!payload.name) errors.push('"nombre" es obligatorio para productos nuevos');
-      if (!payload.category_code) errors.push('"categoria_codigo" es obligatorio para productos nuevos');
-    }
-    if (payload.category_code && !ctx.categoryCodes.has(payload.category_code)) {
-      errors.push(`La categoría "${payload.category_code}" no existe`);
-    }
-    if (!exists) {
-      const filled = new Set(payload.values.map((v) => v.code));
-      const missing = ctx.attributes.filter((a) => a.is_required && a.status === 'active' && !filled.has(a.code));
-      if (missing.length) warnings.push(`Se creará incompleto: faltan ${missing.map((a) => a.code).join(', ')}`);
-    }
-    if (payload.status === 'published') warnings.push('Solo se publicará si cumple compliance');
-
-    return { line, cells, status: errors.length ? 'error' : exists ? 'update' : 'new', errors, warnings, payload };
-  });
-
-  return { rows, columns, ignoredColumns, fatal: rows.length ? null : 'El archivo no contiene filas de datos.' };
+/** Clave de un registro (para saber si existe). */
+export function rowKey(entity: IoEntity, payload: Record<string, Json>) {
+  if (entity === 'attribute_options') return `${payload.attribute_code ?? ''}:${payload.value ?? ''}`;
+  return String((entity === 'products' ? payload.sku : payload.code) ?? '');
 }
 
-/** Divide en lotes para no superar el máximo por llamada. */
+export function validateImport(
+  p: IoProfile,
+  table: { headers: string[]; rows: string[][] },
+  ctx: ProfileContext & { existingKeys: Set<string> },
+): ParseResult {
+  const columns = table.headers.map(cleanHeader);
+  const allowed = new Map(profileColumns(p, ctx).map((c) => [c.header, c]));
+  const unknown = columns.filter((c) => c && !allowed.has(c));
+  if (unknown.length) {
+    return { rows: [], columns, fatal: `El archivo tiene columnas que no pertenecen al perfil "${p.name}": ${unknown.join(', ')}. Descarga la plantilla del perfil o edítalo.` };
+  }
+  const missingKeys = Array.from(allowed.values()).filter((c) => c.field?.locked && !columns.includes(c.header)).map((c) => c.header);
+  if (missingKeys.length) return { rows: [], columns, fatal: `Falta la columna obligatoria: ${missingKeys.join(', ')}.` };
+  const dup = columns.filter((c, i) => c && columns.indexOf(c) !== i);
+  if (dup.length) return { rows: [], columns, fatal: `Columnas repetidas: ${Array.from(new Set(dup)).join(', ')}.` };
+
+  const defs = columns.map((c) => allowed.get(c));
+  const scope = p.entity === 'products' ? scopeCategoryIds(p, ctx.categories) : null;
+  const codeToCat = new Map(ctx.categories.map((c) => [c.code, c]));
+  const attrByCode = new Map(ctx.attributes.map((a) => [a.code, a]));
+  const optionScope = p.entity === 'attribute_options' && p.config.attribute_codes?.length ? new Set(p.config.attribute_codes) : null;
+  const fileCategoryCodes = new Set<string>();
+  const seen = new Map<string, number>();
+
+  const rows: ParsedRow[] = table.rows.map((cellsArr, i) => {
+    const line = i + 2;
+    const cells: Record<string, string> = {};
+    const errors: string[] = [];
+    const warnings: string[] = [];
+    const payload: ImportPayload = { line };
+    const values: Json[] = [];
+    const labels: Record<string, string> = {};
+
+    columns.forEach((c, ci) => (cells[c] = (cellsArr[ci] ?? '').trim()));
+    defs.forEach((col, ci) => {
+      const raw = (cellsArr[ci] ?? '').trim();
+      if (!col || !raw) return;
+      if (col.attribute) {
+        const r = convertCell(col.attribute, raw);
+        if ('error' in r) errors.push(r.error);
+        else values.push({ code: col.attribute.code, ...(col.attribute.is_localizable ? { locale: col.locale! } : {}), value: r.value });
+        return;
+      }
+      const f = col.field!;
+      if (col.locale) { labels[col.locale] = raw; return; }
+      if (f.kind === 'bool') {
+        const b = parseBool(raw);
+        if (b === null) errors.push(`"${f.key}": usa "si" o "no" (no "${raw}")`);
+        else payload[f.payload] = b;
+      } else if (f.kind === 'enum') {
+        const v = f.values![raw.toLowerCase()];
+        if (!v) errors.push(`"${f.key}": "${raw}" no es válido (${Array.from(new Set(Object.values(f.values!))).join(', ')})`);
+        else payload[f.payload] = v;
+      } else payload[f.payload] = raw;
+    });
+    if (p.entity === 'products') payload.values = values;
+    if (Object.keys(labels).length) payload.labels = labels;
+
+    const key = rowKey(p.entity, payload);
+    const exists = ctx.existingKeys.has(key);
+    const keyLabel = p.entity === 'products' ? 'sku' : p.entity === 'attribute_options' ? 'atributo y valor' : 'codigo';
+    if (!key || key === ':' || key.startsWith(':') || key.endsWith(':')) errors.push(`"${keyLabel}" es obligatorio`);
+    else if (seen.has(key)) errors.push(`Repetido en el archivo (también en la fila ${seen.get(key)})`);
+    else seen.set(key, line);
+
+    if (exists && p.mode === 'create') errors.push('Ya existe y el perfil solo permite crear');
+    if (!exists && p.mode === 'update') errors.push('No existe y el perfil solo permite actualizar');
+    if (!exists && p.mode !== 'update') {
+      for (const f of ENTITIES[p.entity].fields) {
+        if (!f.requiredNew || payload[f.payload]) continue;
+        errors.push(allowed.has(f.key)
+          ? `"${f.key}" es obligatorio para registros nuevos`
+          : `Es un registro nuevo y el perfil no incluye la columna "${f.key}"`);
+      }
+    }
+
+    // Reglas propias de cada entidad
+    if (p.entity === 'products') {
+      const code = payload.category_code as string | undefined;
+      const cat = code ? codeToCat.get(code) : undefined;
+      if (code && !cat) errors.push(`La categoría "${code}" no existe`);
+      else if (cat && scope && !scope.has(cat.id)) errors.push(`La categoría "${code}" está fuera del alcance del perfil`);
+      if (payload.status === 'published') warnings.push('Solo se publicará si cumple compliance');
+    }
+    if (p.entity === 'categories') {
+      const code = payload.code as string | undefined;
+      const parent = payload.parent_code as string | undefined;
+      if (code) fileCategoryCodes.add(code);
+      if (parent && parent === code) errors.push('Una categoría no puede ser su propio padre');
+      else if (parent && !codeToCat.has(parent) && !fileCategoryCodes.has(parent) && !table.rows.some((r) => cleanCell(r, columns, 'codigo') === parent)) {
+        errors.push(`La categoría padre "${parent}" no existe`);
+      }
+      if (!exists && !parent && !payload.tree) {
+        const scopeTree = ctx.trees.find((t) => t.id === p.config.tree_id);
+        if (scopeTree) payload.tree = scopeTree.name;
+        else errors.push('Indica "arbol" o "codigo_padre" para categorías nuevas');
+      }
+    }
+    if (p.entity === 'attributes') {
+      const code = payload.code as string | undefined;
+      if (code && !/^[a-z0-9_]+$/.test(code)) errors.push('"codigo": solo minúsculas, números y _');
+      const current = code ? attrByCode.get(code) : undefined;
+      if (current && payload.type && payload.type !== current.type) errors.push(`No se puede cambiar el tipo (${current.type} → ${payload.type})`);
+    }
+    if (p.entity === 'attribute_options') {
+      const code = payload.attribute_code as string | undefined;
+      const attr = code ? attrByCode.get(code) : undefined;
+      if (code && !attr) errors.push(`El atributo "${code}" no existe`);
+      else if (attr && attr.type !== 'select' && attr.type !== 'multiselect') errors.push(`"${code}" no es de tipo select/multiselect`);
+      else if (attr && optionScope && !optionScope.has(attr.code)) errors.push(`El atributo "${code}" está fuera del alcance del perfil`);
+    }
+
+    return { line, key, cells, status: errors.length ? 'error' : exists ? 'update' : 'new', errors, warnings, payload };
+  });
+
+  // Categorías: los padres se envían antes que los hijos
+  if (p.entity === 'categories') rows.sort((a, b) => depthIn(a, rows) - depthIn(b, rows) || a.line - b.line);
+
+  return { rows, columns, fatal: rows.length ? null : 'El archivo no contiene filas de datos.' };
+}
+
+function cleanCell(row: string[], columns: string[], header: string) {
+  const i = columns.indexOf(header);
+  return i === -1 ? '' : (row[i] ?? '').trim();
+}
+
+function depthIn(row: ParsedRow, rows: ParsedRow[]) {
+  let depth = 0;
+  let parent = row.payload.parent_code as string | undefined;
+  const byCode = new Map(rows.map((r) => [r.payload.code as string, r]));
+  while (parent && byCode.has(parent) && depth < 50) {
+    depth++;
+    parent = byCode.get(parent)!.payload.parent_code as string | undefined;
+  }
+  return depth;
+}
+
+/** Resumen corto de un perfil para las tarjetas. */
+export function profileSummary(p: IoProfile, ctx: ProfileContext) {
+  const parts: string[] = [];
+  const cols = profileColumns(p, ctx);
+  parts.push(`${cols.length} columnas`);
+  if (p.entity === 'products') {
+    parts.push(`${profileAttributes(p, ctx.attributes).length} atributos`);
+    const cat = ctx.categories.find((c) => c.id === p.config.category_id);
+    const tree = ctx.trees.find((t) => t.id === p.config.tree_id);
+    parts.push(cat ? `Categoría ${cat.name}` : tree ? `Árbol ${tree.name}` : 'Todo el catálogo');
+  }
+  if (p.entity === 'categories') {
+    const tree = ctx.trees.find((t) => t.id === p.config.tree_id);
+    parts.push(tree ? `Árbol ${tree.name}` : 'Todos los árboles');
+  }
+  if (p.entity === 'attributes' && p.config.group_ids?.length) parts.push(`${p.config.group_ids.length} grupo(s)`);
+  if (p.entity === 'attribute_options') parts.push(p.config.attribute_codes?.length ? `${p.config.attribute_codes.length} atributo(s)` : 'Todos los atributos de opciones');
+  const locs = profileLocales(p, ctx);
+  parts.push([ctx.primary, ...locs].join(', '));
+  return parts.join(' · ');
+}
+
+/** Perfiles básicos sugeridos (todas las columnas). */
+export function defaultProfiles(ctx: ProfileContext): Omit<IoProfile, 'id' | 'updated_at'>[] {
+  const extra = ctx.locales.filter((l) => l !== ctx.primary);
+  return [
+    { name: 'Productos · ficha completa', description: 'Todos los atributos activos', entity: 'products', usage: 'both', mode: 'upsert',
+      config: { attribute_codes: ctx.attributes.filter((a) => a.status === 'active').map((a) => a.code), locales: extra } },
+    { name: 'Categorías', description: 'Árboles y jerarquía completa', entity: 'categories', usage: 'both', mode: 'upsert', config: {} },
+    { name: 'Atributos', description: 'Definición de todos los atributos', entity: 'attributes', usage: 'both', mode: 'upsert', config: { locales: extra } },
+    { name: 'Opciones de atributo', description: 'Valores de los atributos de opciones', entity: 'attribute_options', usage: 'both', mode: 'upsert', config: { locales: extra } },
+  ];
+}
+
 export function chunk<T>(list: T[], size: number): T[][] {
   const out: T[][] = [];
   for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size));
