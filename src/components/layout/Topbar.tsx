@@ -11,7 +11,10 @@ export function Topbar() {
   const pathname = usePathname();
   const user = useCurrentUser();
   const { canRead } = usePermissions();
-  const current = pathname.startsWith('/admin') ? 'Panel de plataforma' : moduleByHref(pathname)?.label ?? '';
+  const current = pathname.startsWith('/admin') ? 'Panel de plataforma'
+    : pathname.startsWith('/ayuda') ? 'Centro de ayuda'
+      : pathname.startsWith('/perfil') ? 'Mi perfil'
+        : moduleByHref(pathname)?.label ?? '';
 
   return (
     <div className="topbar">
@@ -20,6 +23,7 @@ export function Topbar() {
       </div>
       <div style={{ flex: 1 }} />
       <div className="topbar-actions">
+        <Link href="/ayuda" className="topbar-btn" title="Documentación, fórmulas y soporte">? Ayuda</Link>
         {canRead('configuracion') && (
           <Link href="/configuracion" className="topbar-btn">⚙ Configuración</Link>
         )}

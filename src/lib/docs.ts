@@ -1,0 +1,138 @@
+/**
+ * Documentación del Centro de ayuda. Cada artículo se muestra en /ayuda/<slug>.
+ * Mantener breve y práctico: qué es, cómo se hace y consejos.
+ */
+export type DocSection = { heading: string; paragraphs?: string[]; steps?: string[]; tips?: string[]; code?: string[] };
+export type DocArticle = { slug: string; title: string; icon: string; summary: string; href?: string; sections: DocSection[] };
+
+export const DOCS: DocArticle[] = [
+  {
+    slug: 'primeros-pasos', title: 'Primeros pasos', icon: '🚀', summary: 'De cero a tu primer canal publicado en 7 pasos.',
+    sections: [
+      { heading: 'El recorrido recomendado', steps: [
+        'Configuración → Idiomas: añade los idiomas en los que vas a trabajar.',
+        'Atributos: revisa los atributos de ejemplo y crea los tuyos (agrúpalos por temas).',
+        'Categorías: crea tu árbol de categorías (o impórtalo desde Import/Export).',
+        'Productos: crea tus productos o impórtalos con un perfil de Import/Export.',
+        'DAM: sube imágenes y vincúlalas a los productos (la primera imagen es la principal).',
+        'Canales: crea tus canales (Shopify, WooCommerce, feed…) y publica.',
+        'Mapping: prepara cada canal con sus reglas y comprueba qué productos están listos.',
+      ] },
+      { heading: 'Conceptos clave', paragraphs: [
+        'Completitud: porcentaje de atributos obligatorios rellenos.',
+        'Compliance: requisitos legales (DPP, etiquetado textil, Omnibus, accesibilidad, green claims). Un producto que no cumple no se puede publicar.',
+        'Readiness: si un producto tiene todo lo que pide un canal concreto, con sus reglas y transformaciones.',
+      ] },
+    ],
+  },
+  {
+    slug: 'atributos', title: 'Atributos y grupos', icon: '◈', summary: 'Define los datos de tus productos.', href: '/atributos',
+    sections: [
+      { heading: 'Tipos de atributo', paragraphs: ['Texto, texto largo, número entero o decimal, sí/no, fecha, URL, imagen, lista de opciones (select) y opciones múltiples (multiselect).'] },
+      { heading: 'Propiedades', tips: [
+        'Obligatorio: cuenta para la completitud.',
+        'Traducible: tiene un valor por idioma.',
+        'Filtrable: aparece en los filtros de PDP.',
+        'Exportable y canales visibles: controlan qué sale en cada feed.',
+      ] },
+      { heading: 'Grupos de metadatos DAM', paragraphs: ['Un grupo marcado como «Metadatos DAM» contiene atributos de los activos (créditos, derechos…), no de los productos.'] },
+    ],
+  },
+  {
+    slug: 'productos', title: 'Productos, completitud y compliance', icon: '◉', summary: 'Fichas, idiomas, estados y requisitos legales.', href: '/productos',
+    sections: [
+      { heading: 'Estados', paragraphs: ['Borrador → Incompleto → Publicado. Solo se publica si cumple compliance; si deja de cumplir, pasa a Incompleto y se despublica de los canales.'] },
+      { heading: 'Buscar muchos SKUs', tips: ['Pega una lista de SKUs separados por comas o saltos de línea en el buscador de PDP: se convierten en chips.'] },
+      { heading: 'Idiomas', paragraphs: ['Usa el selector de idioma de la ficha para traducir los atributos traducibles. Los idiomas se configuran en Configuración.'] },
+    ],
+  },
+  {
+    slug: 'import-export', title: 'Import / Export por perfiles', icon: '⇅', summary: 'Carga y descarga masiva segura.', href: '/import-export',
+    sections: [
+      { heading: 'Perfiles', paragraphs: ['Un perfil fija qué columnas lleva el archivo (atributos, idiomas, alcance) y si se puede crear, actualizar o ambas. Un archivo con columnas que no pertenecen al perfil se rechaza.'] },
+      { heading: 'Importar', steps: ['Descarga la plantilla del perfil.', 'Rellénala en Excel (celdas vacías = no cambiar).', 'En «Importar», elige el perfil y arrastra el archivo.', 'Revisa la vista previa y confirma.'] },
+      { heading: 'Formatos', tips: ['Separador ; o ,', 'Varios valores con |', 'Sí/no: si o no', 'Decimales con coma o punto', 'Fechas AAAA-MM-DD o DD/MM/AAAA', 'Traducciones: columna codigo@EN'] },
+    ],
+  },
+  {
+    slug: 'dam', title: 'DAM: imágenes y documentos', icon: '⊡', summary: 'Biblioteca de activos y vínculo con productos.', href: '/dam',
+    sections: [
+      { heading: 'Subir y vincular', steps: ['DAM → + Subir activos (varios a la vez).', 'Vincúlalos a uno o varios productos.', 'En la ficha del producto marca la imagen principal (★).'] },
+      { heading: 'Consejos', tips: ['Rellena el texto alternativo: es necesario para accesibilidad (EAA).', 'Usa canales en el activo para limitar en qué canales se envía.'] },
+    ],
+  },
+  {
+    slug: 'canales', title: 'Canales y conectores', icon: '⊕', summary: 'Shopify, WooCommerce, PrestaShop y feeds.', href: '/canales',
+    sections: [
+      { heading: 'Conectores directos', paragraphs: ['Shopify, WooCommerce y PrestaShop (beta): al publicar, el producto queda «Pendiente» y con «Sincronizar ahora» se crea o actualiza en la tienda, buscando por SKU para no duplicar.'] },
+      { heading: 'Feed', paragraphs: ['Cualquier canal puede exponer un feed privado (JSON o CSV) con token. Sirve para marketplaces, Google Merchant Center o Meta.'] },
+      { heading: 'Seguridad', tips: ['Las credenciales se guardan cifradas y solo las lee el servidor de sincronización.', 'Regenera el token del feed si crees que se ha compartido.'] },
+    ],
+  },
+  {
+    slug: 'mapping', title: 'Mapping y readiness', icon: '⇌', summary: 'Prepara cada canal con reglas y transformaciones.', href: '/mapping',
+    sections: [
+      { heading: '¿Qué es?', paragraphs: [
+        'Cada destino pide sus campos con su formato: título de 150 caracteres para Google, precio «19.90 EUR», colores en inglés para un marketplace… Un perfil de mapping define esos campos, cómo se rellenan desde el PIM y qué se exige. La readiness te dice qué productos están listos y por qué no lo están los demás.',
+      ] },
+      { heading: 'Crear una configuración', steps: [
+        'Mapping → + Nueva configuración.',
+        'Elige una plantilla de canal (Shopify, Google, Amazon…) o «Configuración libre» para definir tú los campos.',
+        'Opcional: vincúlala a un canal, limita a una categoría y elige el idioma de los textos.',
+        'Se proponen reglas automáticas: revisa la pestaña Reglas.',
+        'Pestaña Readiness → Calcular. Corrige los productos que fallan y vuelve a calcular.',
+      ] },
+      { heading: 'Tipos de regla', tips: [
+        'Directo: copia un atributo tal cual.',
+        'Fórmula: transforma con funciones (ver «Fórmulas disponibles»).',
+        'Tabla de valores: equivalencias, p. ej. azul_marino → Navy.',
+        'Valor fijo: el mismo valor para todos (p. ej. condition = new).',
+        'Valor si queda vacío: alternativa cuando el resultado está vacío.',
+      ] },
+      { heading: 'Ejemplos de fórmulas', code: [
+        'TRUNCATE(CONCAT(marca, " ", nombre), 150)',
+        'FORMAT_PRICE(precio, "EUR")',
+        'IF_EMPTY(descripcion_corta@EN, descripcion_corta)',
+        'STRIP_HTML(descripcion_larga)',
+        'SWITCH(talla, "S", "Small", "M", "Medium", "L", "Large")',
+        '"https://tienda.es/p/" & SLUGIFY(nombre)',
+      ] },
+      { heading: 'Requisitos de cada campo', paragraphs: ['Cada campo destino puede ser obligatorio, tener tipo (texto, número, URL, lista de valores…), longitud máxima y valores permitidos. Un producto está listo cuando todos los campos cumplen.'] },
+      { heading: 'Bloquear publicaciones', paragraphs: ['Si activas «Impedir publicar en el canal los productos que no estén listos», el canal solo acepta productos con readiness calculada y correcta. Al editar un producto su resultado queda pendiente hasta volver a calcular.'] },
+      { heading: 'Exportar', paragraphs: ['«Exportar listos» genera un CSV con las columnas y valores ya transformados, listo para subir al canal.'] },
+    ],
+  },
+  {
+    slug: 'workflows', title: 'Workflows de aprobación', icon: '⊹', summary: 'Etapas, responsables y requisitos.', href: '/workflows',
+    sections: [
+      { heading: 'Plantillas', paragraphs: ['Define etapas con rol o persona responsable, plazo y requisitos (compliance, ficha completa, imagen principal). Pueden iniciarse a mano o al crear un producto, y publicar el producto al terminar.'] },
+      { heading: 'Mis tareas', paragraphs: ['Cada usuario ve las etapas asignadas a él o a su rol. Devolver, rechazar o bloquear exige un motivo.'] },
+    ],
+  },
+  {
+    slug: 'usuarios', title: 'Usuarios, roles y permisos', icon: '◑', summary: 'Invita a tu equipo y controla el acceso.', href: '/usuarios',
+    sections: [
+      { heading: 'Invitar', tips: ['Copiar enlace: lo envías tú.', 'Por email: desde Supabase (límite de envíos sin SMTP propio).', 'Contraseña temporal: sin enlaces; se cambia en el primer acceso.'] },
+      { heading: 'Roles', paragraphs: ['Los roles de sistema no se editan, pero se pueden duplicar. En un rol personalizado eliges para cada módulo: sin acceso, lectura o escritura. Siempre debe quedar un usuario activo con permiso de gestión de usuarios.'] },
+    ],
+  },
+  {
+    slug: 'configuracion', title: 'Configuración de la empresa', icon: '⚙', summary: 'Idiomas, zona horaria y datos de la cuenta.', href: '/configuracion',
+    sections: [
+      { heading: 'Idiomas', paragraphs: ['El primer idioma es el principal (nombres base de atributos y opciones). Los demás se usan para traducir y en los canales.'] },
+      { heading: 'Mi perfil', paragraphs: ['Desde tu nombre (abajo a la izquierda) cambias tu nombre y contraseña.'] },
+    ],
+  },
+];
+
+export function findDoc(slug: string) {
+  return DOCS.find((d) => d.slug === slug) ?? null;
+}
+
+/** Búsqueda sencilla en títulos, resúmenes y contenido. */
+export function searchDocs(q: string) {
+  const t = q.trim().toLowerCase();
+  if (!t) return DOCS;
+  return DOCS.filter((d) => [d.title, d.summary, ...d.sections.flatMap((s) => [s.heading, ...(s.paragraphs ?? []), ...(s.steps ?? []), ...(s.tips ?? []), ...(s.code ?? [])])]
+    .some((x) => x.toLowerCase().includes(t)));
+}

@@ -20,6 +20,7 @@ export const AUDIT_LABEL: Record<string, string> = {
   suspend_organization: 'Suspendió la empresa', reactivate_organization: 'Reactivó la empresa',
   'subscriptions.insert': 'Creó la suscripción', 'subscriptions.update': 'Cambió la suscripción', 'subscriptions.delete': 'Eliminó la suscripción',
   'invoices.insert': 'Registró una factura', 'invoices.update': 'Modificó una factura', 'invoices.delete': 'Eliminó una factura',
+  ticket_status: 'Cambió el estado de un ticket',
   'plans.insert': 'Creó un plan', 'plans.update': 'Modificó un plan', 'plans.delete': 'Eliminó un plan',
 };
 

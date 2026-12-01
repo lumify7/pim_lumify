@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ModulePageHeader } from '@/components/layout/ModulePageHeader';
 import { PlansPanel } from '@/components/admin/PlansPanel';
+import { SupportAdmin } from '@/components/admin/SupportAdmin';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/hooks/useToast';
 import { AUDIT_LABEL, SUB_STATUS, formatMoney } from '@/lib/admin';
@@ -31,7 +32,7 @@ export function PlatformOverview() {
   const [orgs, setOrgs] = useState<OrgRow[]>([]);
   const [totals, setTotals] = useState<Totals | null>(null);
   const [audit, setAudit] = useState<AuditRow[]>([]);
-  const [tab, setTab] = useState<'orgs' | 'plans' | 'audit'>('orgs');
+  const [tab, setTab] = useState<'orgs' | 'plans' | 'support' | 'audit'>('orgs');
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
   const [busy, setBusy] = useState<string | null>(null);
@@ -88,6 +89,7 @@ export function PlatformOverview() {
       <div className="ie-tabs">
         <button className={cn('ie-tab', tab === 'orgs' && 'active')} onClick={() => setTab('orgs')}>Empresas ({orgs.length})</button>
         <button className={cn('ie-tab', tab === 'plans' && 'active')} onClick={() => setTab('plans')}>Planes</button>
+        <button className={cn('ie-tab', tab === 'support' && 'active')} onClick={() => setTab('support')}>🎧 Soporte</button>
         <button className={cn('ie-tab', tab === 'audit' && 'active')} onClick={() => setTab('audit')}>Auditoría</button>
       </div>
 
@@ -139,6 +141,8 @@ export function PlatformOverview() {
       )}
 
       {tab === 'plans' && <PlansPanel onChanged={load} />}
+
+      {tab === 'support' && <SupportAdmin orgName={orgName} />}
 
       {tab === 'audit' && (
         <div className="pdp-table-wrap">

@@ -1541,6 +1541,111 @@ export type Database = {
           },
         ]
       }
+      support_messages: {
+        Row: {
+          author_id: string | null
+          author_name: string | null
+          body: string
+          created_at: string
+          id: number
+          is_staff: boolean
+          ticket_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_id?: string | null
+          author_name?: string | null
+          body: string
+          created_at?: string
+          id?: never
+          is_staff?: boolean
+          ticket_id: string
+        }
+        Update: {
+          author_id?: string | null
+          author_name?: string | null
+          body?: string
+          created_at?: string
+          id?: never
+          is_staff?: boolean
+          ticket_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "support_messages_ticket_id_fkey"
+            columns: ["ticket_id"]
+            isOneToOne: false
+            referencedRelation: "support_tickets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      support_tickets: {
+        Row: {
+          assigned_to: string | null
+          category: string
+          created_at: string
+          created_by: string | null
+          first_response_at: string | null
+          id: string
+          last_message_at: string
+          last_message_by_staff: boolean
+          module: string | null
+          number: number
+          organization_id: string
+          priority: string
+          resolved_at: string | null
+          status: string
+          subject: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          assigned_to?: string | null
+          category?: string
+          created_at?: string
+          created_by?: string | null
+          first_response_at?: string | null
+          id?: string
+          last_message_at?: string
+          last_message_by_staff?: boolean
+          module?: string | null
+          number?: never
+          organization_id: string
+          priority?: string
+          resolved_at?: string | null
+          status?: string
+          subject: string
+          updated_at?: string
+        }
+        Update: {
+          assigned_to?: string | null
+          category?: string
+          created_at?: string
+          created_by?: string | null
+          first_response_at?: string | null
+          id?: string
+          last_message_at?: string
+          last_message_by_staff?: boolean
+          module?: string | null
+          number?: never
+          organization_id?: string
+          priority?: string
+          resolved_at?: string | null
+          status?: string
+          subject?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "support_tickets_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       users: {
         Row: {
           created_at: string
@@ -1813,6 +1918,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      add_ticket_message: {
+        Args: { p_body: string; p_ticket: string }
+        Returns: undefined
+      }
       admin_set_org_status: {
         Args: {
           p_org: string
@@ -1829,6 +1938,14 @@ export type Database = {
           p_plan: string
           p_status: Database["public"]["Enums"]["subscription_status"]
           p_trial_ends_at?: string
+        }
+        Returns: undefined
+      }
+      admin_update_ticket: {
+        Args: {
+          p_assign_to_me?: boolean
+          p_priority?: string
+          p_ticket: string
         }
         Returns: undefined
       }
@@ -1899,6 +2016,16 @@ export type Database = {
         Args: { p_email: string; p_full_name: string; p_role: string }
         Returns: string
       }
+      create_ticket: {
+        Args: {
+          p_body: string
+          p_category?: string
+          p_module?: string
+          p_priority?: string
+          p_subject: string
+        }
+        Returns: string
+      }
       dam_stats: { Args: Record<PropertyKey, never>; Returns: Json }
       dashboard_metrics: { Args: Record<PropertyKey, never>; Returns: Json }
       delete_workflow: { Args: { p_workflow: string }; Returns: undefined }
@@ -1955,6 +2082,10 @@ export type Database = {
         Args: { p_asset: string; p_product: string }
         Returns: undefined
       }
+      set_ticket_status: {
+        Args: { p_status: string; p_ticket: string }
+        Returns: undefined
+      }
       start_supervision: { Args: { p_org: string }; Returns: undefined }
       start_workflow: {
         Args: {
@@ -1967,6 +2098,7 @@ export type Database = {
         Returns: string
       }
       stop_supervision: { Args: Record<PropertyKey, never>; Returns: undefined }
+      support_stats: { Args: Record<PropertyKey, never>; Returns: Json }
       touch_last_access: {
         Args: Record<PropertyKey, never>
         Returns: undefined

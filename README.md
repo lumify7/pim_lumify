@@ -55,6 +55,9 @@ Las migraciones están en `supabase/migrations/` y se aplican en orden:
 | `…0018_workflows_module.sql` | Workflows: plantillas con etapas, acciones con reglas y permisos, inicio automático |
 | `…0019_users_roles.sql` | Usuarios y roles: roles personalizados, invitaciones, protección «siempre un administrador», perfil y resumen |
 | `…0020_platform_admin.sql` | Panel de plataforma: modo supervisión, métricas globales, acciones de superadmin y auditoría |
+| `…0021_invited_status_fix.sql` | Estado «invitación pendiente» correcto para invitados por enlace o email |
+| `…0022_mapping_readiness.sql` | Mapping y readiness: perfiles, resultados y bloqueo opcional de publicación |
+| `…0023_support_tickets.sql` | Centro de ayuda: tickets de soporte y mensajes |
 
 Para aplicarlas con la CLI de Supabase:
 
@@ -200,5 +203,8 @@ npx supabase gen types typescript --project-id TU_PROJECT_REF > src/lib/types/da
 | 8 | Canales (CRUD + publicación + feed) | ✅ |
 | 9 | Workflows | ✅ |
 | 10 | Usuarios, roles y configuración | ✅ |
+| — | Mapping & Readiness | ✅ |
+| — | Centro de ayuda (documentación, fórmulas, soporte con tickets) | ✅ |
+| — | Panel de plataforma (superadmin) | ✅ |
 | — | Panel de superadmin (empresas, planes, pagos) | Pendiente |
 | — | Mapping, GDSN | Próximamente |
