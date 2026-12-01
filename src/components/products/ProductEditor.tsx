@@ -465,8 +465,8 @@ export function ProductEditor({
             <ProductVariantsTab parent={{ sku: product.sku, name: product.name }} attributes={allAttributes}
               defaultAxes={family?.variant_axes ?? []} variants={variantCtx.variants} locale={locale} canWrite={canWrite}
               dirty={dirty} onOpen={openOther}
-              onCreate={async (rows) => {
-                const err = await createVariants(rows);
+              onCreate={async (rows, axes) => {
+                const err = await createVariants(rows, axes);
                 if (!err) { toast('Variantes creadas', `${rows.length} variante(s) de ${product.sku} en borrador.`); onChanged(); }
                 return err;
               }}

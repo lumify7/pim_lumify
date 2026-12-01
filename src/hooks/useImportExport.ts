@@ -168,8 +168,8 @@ export function useImportExport() {
   /** Productos del alcance de un perfil con todos sus valores. */
   async function fetchProducts(profile: IoProfile): Promise<ExportProduct[]> {
     const scope = scopeCategoryIds(profile, categories);
-    const select = 'id, sku, name, status, category_id';
-    const base: { id: string; sku: string; name: string; status: string; category_id: string | null }[] = [];
+    const select = 'id, sku, name, status, category_id, kind, parent_id, family_id';
+    const base: { id: string; sku: string; name: string; status: string; category_id: string | null; kind: string; parent_id: string | null; family_id: string | null }[] = [];
     if (scope) {
       for (const ids of chunk(Array.from(scope), 100)) {
         base.push(...await paged((f, t) => supabase.from('products').select(select).eq('organization_id', orgId).in('category_id', ids).order('sku').range(f, t)));
@@ -177,7 +177,18 @@ export function useImportExport() {
     } else {
       base.push(...await paged((f, t) => supabase.from('products').select(select).eq('organization_id', orgId).order('sku').range(f, t)));
     }
-    const products: ExportProduct[] = base.map((p) => ({ ...p, values: {} }));
+    // SKU del padre (aunque el padre quede fuera del alcance) y código de familia
+    const skuById = new Map(base.map((p) => [p.id, p.sku]));
+    const missing = [...new Set(base.map((p) => p.parent_id).filter((id): id is string => Boolean(id && !skuById.has(id))))];
+    for (const ids of chunk(missing, 100)) {
+      const { data } = await supabase.from('products').select('id, sku').in('id', ids);
+      (data ?? []).forEach((r) => skuById.set(r.id, r.sku));
+    }
+    const fams = await supabase.from('product_families').select('id, code').eq('organization_id', orgId);
+    const famCode = new Map((fams.data ?? []).map((f) => [f.id, f.code]));
+    const products: ExportProduct[] = base.map(({ parent_id, family_id, ...p }) => ({
+      ...p, parent_sku: parent_id ? skuById.get(parent_id) ?? null : null, family_code: family_id ? famCode.get(family_id) ?? null : null, values: {},
+    }));
     const byId = new Map(products.map((p) => [p.id, p]));
     const attrIds = new Set(attributes.filter((a) => (profile.config.attribute_codes ?? []).includes(a.code)).map((a) => a.id));
     if (attrIds.size) {
@@ -190,7 +201,9 @@ export function useImportExport() {
         });
       }
     }
-    return products.sort((a, b) => a.sku.localeCompare(b.sku));
+    // Cada padre seguido de sus variantes
+    const key = (p: ExportProduct) => `${p.parent_sku ?? p.sku}\u0000${p.parent_sku ? p.sku : ''}`;
+    return products.sort((a, b) => key(a).localeCompare(key(b)));
   }
 
   /** Activos con sus SKUs y canales, para exportar metadatos. */

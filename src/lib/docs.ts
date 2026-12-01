@@ -89,6 +89,19 @@ export const DOCS: DocArticle[] = [
         '«Separar» (⤫) en la pestaña Variantes convierte la variante en un producto simple sin borrar datos.',
         'Si borras un padre, sus variantes pasan a ser productos simples.',
       ] },
+      { heading: 'Canales y feeds', tips: [
+        'Se publica el padre y sus variantes viajan con él. Si seleccionas una variante para publicar, se publica su padre.',
+        'Solo se envían las variantes que cumplen compliance (y, si el canal lo exige, que están publicadas y listas en Mapping).',
+        'Shopify: un producto con sus variantes y opciones (p. ej. «Contenido: 30 / 50 / 80»).',
+        'WooCommerce: producto variable con una variación por variante.',
+        'PrestaShop (beta): cada variante se crea como producto independiente.',
+        'Feed JSON/CSV: una línea por variante con sku_padre / item_group_id y los datos heredados.',
+      ] },
+      { heading: 'Import / Export y Mapping', tips: [
+        'Columna sku_padre: indica de qué producto es variante (el padre puede venir en el mismo archivo). Las variantes nuevas no necesitan categoría: toman la del padre.',
+        'Columna familia_codigo: asigna la familia al producto.',
+        'En Mapping se evalúan las variantes (con lo heredado) y no sus padres. Usa sku_padre para item_group_id (Google, Meta) o parent_sku (Amazon).',
+      ] },
     ],
   },
   {

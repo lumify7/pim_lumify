@@ -80,6 +80,7 @@ export const TEMPLATES: Record<TemplateId, { label: string; icon: string; descri
       F('brand', 'text', true, { max_length: 70 }), F('gtin', 'text', false, { max_length: 50 }),
       F('condition', 'enum', true, { allowed: ['new', 'refurbished', 'used'] }),
       F('google_product_category', 'text', false), F('color', 'text', false, { max_length: 100 }), F('size', 'text', false, { max_length: 100 }),
+      F('item_group_id', 'text', false, { max_length: 50, help: 'Agrupa las variantes: usa sku_padre' }),
     ],
   },
   meta: {
@@ -91,6 +92,7 @@ export const TEMPLATES: Record<TemplateId, { label: string; icon: string; descri
       F('condition', 'enum', true, { allowed: ['new', 'refurbished', 'used'] }),
       F('price', 'text', true, { help: 'Formato «19.90 EUR»' }), F('link', 'url', true), F('image_link', 'url', true),
       F('brand', 'text', true, { max_length: 100 }),
+      F('item_group_id', 'text', false, { max_length: 100, help: 'Agrupa las variantes: usa sku_padre' }),
     ],
   },
   amazon: {
@@ -103,6 +105,9 @@ export const TEMPLATES: Record<TemplateId, { label: string; icon: string; descri
       F('external_product_id', 'text', true, { help: 'EAN / UPC' }),
       F('external_product_id_type', 'enum', true, { allowed: ['EAN', 'UPC', 'GTIN'] }),
       F('standard_price', 'number', true), F('country_of_origin', 'text', false),
+      F('parent_child', 'enum', false, { allowed: ['parent', 'child'], help: 'Variantes: IF(tipo = "variante", "child", "")' }),
+      F('parent_sku', 'text', false, { max_length: 40, help: 'Usa sku_padre' }),
+      F('variation_theme', 'text', false, { help: 'Ej: Size, Color, SizeColor' }),
     ],
   },
   custom: { label: 'Configuración libre', icon: '⚙', description: 'Define tú los campos y requisitos', fields: [] },
@@ -111,15 +116,21 @@ export const TEMPLATES: Record<TemplateId, { label: string; icon: string; descri
 // ─── Contexto de un producto ────────────────────────────────────────
 export type MappingProduct = {
   id: string; sku: string; name: string; status: string;
+  /** simple | parent | variant; parent_sku: SKU del padre en las variantes */
+  kind: string; parent_sku: string | null;
   category: string | null; category_code: string | null;
   /** atributo → valor; traducciones como codigo@IDIOMA */
   values: Record<string, Value>;
 };
 
-export const BASE_FIELDS = ['sku', 'nombre', 'categoria', 'categoria_codigo', 'estado'];
+export const BASE_FIELDS = ['sku', 'nombre', 'categoria', 'categoria_codigo', 'estado', 'sku_padre', 'tipo'];
+const KIND_ES: Record<string, string> = { simple: 'simple', parent: 'padre', variant: 'variante' };
 
 export function productContext(p: MappingProduct): FormulaContext {
-  return { ...p.values, sku: p.sku, nombre: p.name, categoria: p.category, categoria_codigo: p.category_code, estado: p.status };
+  return {
+    ...p.values, sku: p.sku, nombre: p.name, categoria: p.category, categoria_codigo: p.category_code, estado: p.status,
+    sku_padre: p.parent_sku ?? '', tipo: KIND_ES[p.kind] ?? p.kind,
+  };
 }
 
 // ─── Aplicar una regla ──────────────────────────────────────────────
@@ -225,6 +236,7 @@ const SYNONYMS: Record<string, string[]> = {
   price: ['precio', 'pvp', 'precio_venta'], regular_price: ['precio', 'pvp'], variant_price: ['precio', 'pvp'], standard_price: ['precio', 'pvp'],
   brand: ['marca', 'brand'], vendor: ['marca'], brand_name: ['marca'],
   gtin: ['ean', 'ean13', 'gtin'], ean13: ['ean', 'ean13'], variant_barcode: ['ean', 'ean13'], external_product_id: ['ean', 'ean13', 'gtin'], global_unique_id: ['ean', 'gtin'],
+  item_group_id: ['sku_padre'], parent_sku: ['sku_padre'],
   product_type: ['categoria'], categories: ['categoria'], google_product_category: ['categoria'],
   color: ['color', 'color_primario'], size: ['talla'], country_of_origin: ['pais_fabricacion'],
 };

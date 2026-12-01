@@ -20,7 +20,21 @@ export type ChannelSettings = {
 
 export type Credentials = { api_key?: string; api_secret?: string | null };
 
+export type SyncVariant = {
+  product_id: string;
+  sku: string;
+  name: string;
+  product_status: string;
+  values: Record<string, Json>;           // con lo heredado del padre
+  options: { name: string; value: string }[];
+  images: { url: string; alt: string | null }[];
+};
+
 export type SyncItem = {
+  /** simple | parent | variant. Un padre lleva sus variantes publicables. */
+  kind?: string;
+  axes?: string[];
+  variants?: SyncVariant[];
   product_id: string;
   sku: string;
   name: string;
@@ -78,7 +92,7 @@ export function toHtml(s: string) {
 }
 
 export function slugify(s: string) {
-  return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 120) || 'producto';
+  return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 120) || 'producto';
 }
 
 /** Campos comunes ya mapeados según la configuración del canal. */
@@ -97,6 +111,38 @@ export function mapItem(item: SyncItem, s: ChannelSettings, onlyPublished: boole
     category: item.category ?? '',
     active: item.publish_status !== 'unpublished' && (!onlyPublished || item.product_status === 'published'),
   };
+}
+
+/** ¿Se sincroniza como producto con variantes? */
+export const isParent = (item: SyncItem) => item.kind === 'parent';
+
+/**
+ * Opciones normalizadas: todas las variantes con los mismos nombres de opción
+ * y combinaciones únicas (si no hay ejes, una opción «Variante» con su nombre).
+ */
+export function variantOptions(item: SyncItem) {
+  const variants = item.variants ?? [];
+  let names = (item.axes ?? []).filter(Boolean);
+  if (!names.length) names = ['Variante'];
+  const rows = variants.map((v) => ({
+    v,
+    values: names.map((n) => (names[0] === 'Variante' && !(item.axes ?? []).length
+      ? v.name || v.sku
+      : v.options.find((o) => o.name === n)?.value || v.sku)),
+  }));
+  // Combinaciones repetidas: se distinguen añadiendo el SKU al último valor
+  const seen = new Set<string>();
+  for (const r of rows) {
+    const k = r.values.join('\u0000');
+    if (seen.has(k)) r.values[r.values.length - 1] = `${r.values[r.values.length - 1]} (${r.v.sku})`;
+    seen.add(r.values.join('\u0000'));
+  }
+  const options = names.map((name, i) => ({ name, values: [...new Set(rows.map((r) => r.values[i]))] }));
+  return { names, options, rows };
+}
+
+function noVariants(): never {
+  throw new Error('Ninguna variante cumple los requisitos para publicarse (compliance, estado o readiness).');
 }
 
 async function readJson(res: Response) {
@@ -195,6 +241,61 @@ export const shopify = {
     return { external_id: id!, external_url: `https://${shopifyDomain(ctx.endpoint)}/admin/products/${shopifyNumericId(id!)}` };
   },
 
+  /** Producto con variantes: productSet sustituye opciones y variantes de una vez. */
+  async upsertParent(ctx: ConnectorContext, item: SyncItem): Promise<SyncOutcome> {
+    if (!item.variants?.length) noVariants();
+    const m = mapItem(item, ctx.settings, ctx.onlyPublished);
+    const { names, options, rows } = variantOptions(item);
+    let id = item.external_id;
+    for (const v of item.variants) {
+      if (id) break;
+      id = await shopify.findBySku(ctx, v.sku);
+    }
+    // Conservar los ids de las variantes que ya existen (por SKU)
+    const existing = new Map<string, string>();
+    if (id) {
+      const data = await shopifyGql(ctx, 'query($id: ID!) { product(id: $id) { variants(first: 250) { nodes { id sku } } } }', { id });
+      for (const n of data.product?.variants?.nodes ?? []) if (n.sku) existing.set(n.sku, n.id);
+      if (!data.product) id = null;
+    }
+    const variants = rows.map(({ v, values }) => {
+      const vm = mapItem({ ...item, values: v.values, name: v.name }, ctx.settings, ctx.onlyPublished);
+      return {
+        ...(existing.has(v.sku) ? { id: existing.get(v.sku) } : {}),
+        optionValues: names.map((n, i) => ({ optionName: n, name: values[i] })),
+        inventoryItem: { sku: v.sku },
+        ...(vm.price !== null ? { price: vm.price.toFixed(2) } : {}),
+        ...(vm.compareAt !== null ? { compareAtPrice: vm.compareAt.toFixed(2) } : {}),
+        ...(vm.barcode ? { barcode: vm.barcode } : {}),
+      };
+    });
+    const input: Record<string, unknown> = {
+      ...(id ? { id } : {}),
+      title: m.title,
+      descriptionHtml: toHtml(m.description || m.shortDescription),
+      status: m.active ? 'ACTIVE' : 'DRAFT',
+      ...(m.brand ? { vendor: m.brand } : {}),
+      ...(m.category ? { productType: m.category } : {}),
+      productOptions: options.map((o) => ({ name: o.name, values: o.values.map((name) => ({ name })) })),
+      variants,
+    };
+    const data = await shopifyGql(ctx, `mutation($input: ProductSetInput!) {
+      productSet(synchronous: true, input: $input) { product { id } userErrors { field message } } }`, { input });
+    userErrors('variantes', data.productSet.userErrors);
+    const productId: string = data.productSet.product.id;
+    if (!id) {
+      const media = [...item.images, ...item.variants.flatMap((v) => v.images)]
+        .filter((im, i, arr) => arr.findIndex((x) => x.url === im.url) === i)
+        .map((i) => ({ originalSource: i.url, mediaContentType: 'IMAGE', alt: i.alt ?? m.title }));
+      if (media.length) {
+        const res = await shopifyGql(ctx, `mutation($product: ProductUpdateInput!, $media: [CreateMediaInput!]) {
+          productUpdate(product: $product, media: $media) { userErrors { field message } } }`, { product: { id: productId }, media });
+        userErrors('imágenes', res.productUpdate.userErrors);
+      }
+    }
+    return { external_id: productId, external_url: `https://${shopifyDomain(ctx.endpoint)}/admin/products/${shopifyNumericId(productId)}` };
+  },
+
   async unpublish(ctx: ConnectorContext, item: SyncItem): Promise<SyncOutcome | null> {
     if (!item.external_id) return null;
     const data = await shopifyGql(ctx, `mutation($product: ProductUpdateInput!) {
@@ -263,6 +364,68 @@ export const woocommerce = {
       res = await wooFetch(ctx, `/products/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(body) });
     }
     return { external_id: String(res.id), external_url: res.permalink ?? null };
+  },
+
+  /** Producto variable con sus variaciones (se crean, actualizan y eliminan por SKU). */
+  async upsertParent(ctx: ConnectorContext, item: SyncItem): Promise<SyncOutcome> {
+    if (!item.variants?.length) noVariants();
+    const m = mapItem(item, ctx.settings, ctx.onlyPublished);
+    const { names, options, rows } = variantOptions(item);
+    const body: Record<string, unknown> = {
+      name: m.title,
+      type: 'variable',
+      sku: item.sku,
+      status: m.active ? 'publish' : 'draft',
+      description: toHtml(m.description),
+      short_description: toHtml(m.shortDescription),
+      attributes: options.map((o, i) => ({ name: o.name, position: i, visible: true, variation: true, options: o.values })),
+    };
+    const id = item.external_id || await woocommerce.findBySku(ctx, item.sku);
+    let res;
+    if (!id) {
+      body.images = item.images.map((i) => ({ src: i.url, alt: i.alt ?? m.title }));
+      res = await wooFetch(ctx, '/products', { method: 'POST', body: JSON.stringify(body) });
+    } else {
+      res = await wooFetch(ctx, `/products/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(body) });
+    }
+    const pid = String(res.id);
+    const current: { id: number; sku: string }[] = [];
+    for (let page = 1; page <= 10; page++) {
+      const list = await wooFetch(ctx, `/products/${pid}/variations?per_page=100&page=${page}`);
+      if (!Array.isArray(list) || !list.length) break;
+      current.push(...list);
+      if (list.length < 100) break;
+    }
+    const bySku = new Map(current.map((v) => [v.sku, v.id]));
+    const create: Record<string, unknown>[] = [];
+    const update: Record<string, unknown>[] = [];
+    for (const { v, values } of rows) {
+      const vm = mapItem({ ...item, values: v.values, name: v.name, product_status: v.product_status }, ctx.settings, ctx.onlyPublished);
+      const vb: Record<string, unknown> = {
+        sku: v.sku,
+        status: vm.active ? 'publish' : 'private',
+        attributes: names.map((n, i) => ({ name: n, option: values[i] })),
+      };
+      if (vm.price !== null) {
+        vb.regular_price = (vm.compareAt ?? vm.price).toFixed(2);
+        vb.sale_price = vm.compareAt !== null ? vm.price.toFixed(2) : '';
+      }
+      if (vm.barcode) vb.global_unique_id = vm.barcode;
+      if (bySku.has(v.sku)) update.push({ id: bySku.get(v.sku), ...vb });
+      else {
+        if (v.images[0]) vb.image = { src: v.images[0].url, alt: v.images[0].alt ?? v.name };
+        create.push(vb);
+      }
+    }
+    const keep = new Set(rows.map((r) => r.v.sku));
+    const del = current.filter((v) => !keep.has(v.sku)).map((v) => v.id);
+    for (let i = 0; i < Math.max(create.length, update.length, del.length); i += 100) {
+      await wooFetch(ctx, `/products/${pid}/variations/batch`, {
+        method: 'POST',
+        body: JSON.stringify({ create: create.slice(i, i + 100), update: update.slice(i, i + 100), delete: del.slice(i, i + 100) }),
+      });
+    }
+    return { external_id: pid, external_url: res.permalink ?? null };
   },
 
   async unpublish(ctx: ConnectorContext, item: SyncItem): Promise<SyncOutcome | null> {
@@ -395,10 +558,49 @@ export const prestashop = {
   },
 };
 
-export const CONNECTORS = { shopify, woocommerce, prestashop };
+/** PrestaShop (beta): cada variante se envía como un producto independiente (referencia = SKU de la variante). */
+function prestaVariantItems(item: SyncItem): SyncItem[] {
+  return (item.variants ?? []).map((v) => ({
+    ...item, kind: 'variant', variants: [], product_id: v.product_id, sku: v.sku, name: v.name, external_id: null,
+    product_status: v.product_status, values: v.values, images: v.images.length ? v.images : item.images,
+  }));
+}
+Object.assign(prestashop, {
+  async upsertParent(ctx: ConnectorContext, item: SyncItem): Promise<SyncOutcome> {
+    if (!item.variants?.length) noVariants();
+    let first: SyncOutcome | null = null;
+    for (const vi of prestaVariantItems(item)) {
+      const out = await prestashop.upsert(ctx, vi);
+      first ??= out;
+    }
+    return first!;
+  },
+  async unpublishParent(ctx: ConnectorContext, item: SyncItem): Promise<SyncOutcome | null> {
+    let first: SyncOutcome | null = null;
+    for (const vi of prestaVariantItems(item)) {
+      const id = await prestashop.findBySku(ctx, vi.sku);
+      if (!id) continue;
+      const out = await prestashop.unpublish(ctx, { ...vi, external_id: id });
+      first ??= out;
+    }
+    return first ?? (item.external_id ? { external_id: item.external_id, external_url: null } : null);
+  },
+});
+
+type Connector = {
+  test: (ctx: ConnectorContext) => Promise<string>;
+  upsert: (ctx: ConnectorContext, item: SyncItem) => Promise<SyncOutcome>;
+  upsertParent: (ctx: ConnectorContext, item: SyncItem) => Promise<SyncOutcome>;
+  unpublish: (ctx: ConnectorContext, item: SyncItem) => Promise<SyncOutcome | null>;
+  unpublishParent?: (ctx: ConnectorContext, item: SyncItem) => Promise<SyncOutcome | null>;
+};
+export const CONNECTORS = { shopify, woocommerce, prestashop } as unknown as Record<ConnectorContext['kind'], Connector>;
 
 /** Sincroniza un producto: lo crea/actualiza o lo pasa a borrador si se despublicó. */
 export async function syncItem(ctx: ConnectorContext, item: SyncItem): Promise<SyncOutcome | null> {
   const c = CONNECTORS[ctx.kind];
-  return item.publish_status === 'unpublished' ? c.unpublish(ctx, item) : c.upsert(ctx, item);
+  if (item.publish_status === 'unpublished') {
+    return isParent(item) && c.unpublishParent ? c.unpublishParent(ctx, item) : c.unpublish(ctx, item);
+  }
+  return isParent(item) ? c.upsertParent(ctx, item) : c.upsert(ctx, item);
 }

@@ -175,9 +175,9 @@ export function useProductEditor(productId: string | null) {
   }
 
   /** Crea variantes del producto (si era simple pasa a ser padre). Devuelve error o null. */
-  async function createVariants(rows: NewVariant[]): Promise<string | null> {
+  async function createVariants(rows: NewVariant[], axes: string[]): Promise<string | null> {
     if (!product) return 'Producto no cargado';
-    const { error } = await supabase.rpc('create_variants', { p_parent: product.id, p_rows: rows as unknown as Json });
+    const { error } = await supabase.rpc('create_variants', { p_parent: product.id, p_rows: rows as unknown as Json, p_axes: axes });
     if (error) return friendlyProductError(error);
     await load();
     return null;

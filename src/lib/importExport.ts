@@ -50,6 +50,7 @@ const BOOL_FALSE = ['no', 'false', '0', 'n'];
 const LIFECYCLE = { draft: 'draft', borrador: 'draft', active: 'active', activo: 'active', archived: 'archived', archivado: 'archived' };
 const PRODUCT_STATUS = { draft: 'draft', borrador: 'draft', incomplete: 'incomplete', incompleto: 'incomplete', published: 'published', publicado: 'published' };
 const ATTR_TYPES: AttributeType[] = ['text', 'text_multiline', 'decimal', 'integer', 'boolean', 'select', 'multiselect', 'date', 'url', 'image'];
+const KIND_LABEL: Record<string, string> = { simple: 'simple', parent: 'padre', variant: 'variante' };
 const LEVELS = { product: 'product', producto: 'product', sku: 'sku', inheritable: 'inheritable', heredable: 'inheritable' };
 
 export const ENTITIES: Record<IoEntity, { label: string; icon: string; description: string; fields: FieldDef[] }> = {
@@ -60,6 +61,9 @@ export const ENTITIES: Record<IoEntity, { label: string; icon: string; descripti
       { key: 'nombre', label: 'Nombre', payload: 'name', kind: 'text', requiredNew: true },
       { key: 'categoria_codigo', label: 'Código de categoría', payload: 'category_code', kind: 'text', requiredNew: true },
       { key: 'estado', label: 'Estado', payload: 'status', kind: 'enum', values: PRODUCT_STATUS },
+      { key: 'sku_padre', label: 'SKU del padre (si es variante)', payload: 'parent_sku', kind: 'text' },
+      { key: 'familia_codigo', label: 'Código de familia', payload: 'family_code', kind: 'text' },
+      { key: 'tipo', label: 'Tipo: simple / padre / variante (solo lectura)', payload: 'kind', kind: 'text', readOnly: true },
     ],
   },
   categories: {
@@ -295,6 +299,7 @@ export type ExportAsset = {
 
 export type ExportProduct = {
   id: string; sku: string; name: string; status: string; category_id: string | null;
+  kind: string; parent_sku: string | null; family_code: string | null;
   values: Record<string, Json>; // `${attributeId}|${locale}`
 };
 
@@ -343,6 +348,9 @@ export function exportRows(p: IoProfile, ctx: ProfileContext, data: { products?:
         case 'nombre': return prod.name;
         case 'categoria_codigo': return catById.get(prod.category_id ?? '')?.code ?? '';
         case 'estado': return prod.status;
+        case 'sku_padre': return prod.parent_sku ?? '';
+        case 'familia_codigo': return prod.family_code ?? '';
+        case 'tipo': return KIND_LABEL[prod.kind] ?? prod.kind;
         default: return '';
       }
     }));
@@ -502,6 +510,7 @@ export function validateImport(
     if (!exists && p.mode !== 'update') {
       for (const f of ENTITIES[p.entity].fields) {
         if (!f.requiredNew || payload[f.payload]) continue;
+        if (f.key === 'categoria_codigo' && payload.parent_sku) continue; // la variante toma la categoría del padre
         errors.push(allowed.has(f.key)
           ? `"${f.key}" es obligatorio para registros nuevos`
           : `Es un registro nuevo y el perfil no incluye la columna "${f.key}"`);
@@ -515,6 +524,12 @@ export function validateImport(
       if (code && !cat) errors.push(`La categoría "${code}" no existe`);
       else if (cat && scope && !scope.has(cat.id)) errors.push(`La categoría "${code}" está fuera del alcance del perfil`);
       if (payload.status === 'published') warnings.push('Solo se publicará si cumple compliance');
+      const parent = payload.parent_sku as string | undefined;
+      if (parent) {
+        if (parent === payload.sku) errors.push('Un producto no puede ser su propio padre');
+        else if (!ctx.existingKeys.has(parent) && !table.rows.some((r) => cleanCell(r, columns, 'sku') === parent)) errors.push(`El producto padre "${parent}" no existe`);
+        else warnings.push(`Variante de ${parent}`);
+      }
     }
     if (p.entity === 'categories') {
       const code = payload.code as string | undefined;
@@ -547,6 +562,8 @@ export function validateImport(
     return { line, key, cells, status: errors.length ? 'error' : exists ? 'update' : 'new', errors, warnings, payload };
   });
 
+  // Productos: los padres se envían antes que sus variantes
+  if (p.entity === 'products') rows.sort((a, b) => Number(Boolean(a.payload.parent_sku)) - Number(Boolean(b.payload.parent_sku)) || a.line - b.line);
   // Categorías: los padres se envían antes que los hijos
   if (p.entity === 'categories') rows.sort((a, b) => depthIn(a, rows) - depthIn(b, rows) || a.line - b.line);
 

@@ -1498,6 +1498,7 @@ export type Database = {
           sku: string
           status: Database["public"]["Enums"]["product_status"]
           updated_at: string
+          variant_axes: string[]
         }
         ComputedFields: never
         Insert: {
@@ -1515,6 +1516,7 @@ export type Database = {
           sku: string
           status?: Database["public"]["Enums"]["product_status"]
           updated_at?: string
+          variant_axes?: string[]
         }
         Update: {
           category_id?: string | null
@@ -1531,6 +1533,7 @@ export type Database = {
           sku?: string
           status?: Database["public"]["Enums"]["product_status"]
           updated_at?: string
+          variant_axes?: string[]
         }
         Relationships: [
           {
@@ -2159,7 +2162,7 @@ export type Database = {
         Returns: string
       }
       create_variants: {
-        Args: { p_parent: string; p_rows: Json }
+        Args: { p_axes?: string[]; p_parent: string; p_rows: Json }
         Returns: number
       }
       dam_stats: { Args: Record<PropertyKey, never>; Returns: Json }

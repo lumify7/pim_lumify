@@ -65,6 +65,7 @@ export function useMapping() {
     const out: { code: string; label: string }[] = [
       { code: 'sku', label: 'SKU' }, { code: 'nombre', label: 'Nombre' }, { code: 'categoria', label: 'Categoría' },
       { code: 'categoria_codigo', label: 'Código de categoría' }, { code: 'estado', label: 'Estado' },
+      { code: 'sku_padre', label: 'SKU del padre (variantes)' }, { code: 'tipo', label: 'Tipo (simple / padre / variante)' },
     ];
     for (const a of attributes) {
       out.push({ code: a.code, label: a.name });
@@ -101,9 +102,10 @@ export function useMapping() {
         for (const c of categories) if (c.parent_id && scope.includes(c.parent_id) && !scope.includes(c.id)) { scope.push(c.id); grew = true; }
       }
     }
-    const rows: { id: string; sku: string; name: string; status: string; category_id: string | null }[] = [];
+    type Row = { id: string; sku: string; name: string; status: string; category_id: string | null; kind: string; parent_id: string | null };
+    const rows: Row[] = [];
     for (let from = 0; ; from += PAGE) {
-      let q = supabase.from('products').select('id, sku, name, status, category_id').eq('organization_id', orgId).order('sku').range(from, from + PAGE - 1);
+      let q = supabase.from('products').select('id, sku, name, status, category_id, kind, parent_id').eq('organization_id', orgId).order('sku').range(from, from + PAGE - 1);
       if (scope) q = q.in('category_id', scope);
       if (profile.only_published) q = q.eq('status', 'published');
       if (onlyIds) q = q.in('id', onlyIds);
@@ -112,36 +114,72 @@ export function useMapping() {
       rows.push(...(data ?? []));
       if (!data || data.length < PAGE) break;
     }
-    const catById = new Map(categories.map((c) => [c.id, c]));
-    const attrById = new Map<string, { code: string; localizable: boolean }>();
-    {
-      const { data } = await supabase.from('attributes').select('id, code, is_localizable').eq('organization_id', orgId);
-      (data ?? []).forEach((a) => attrById.set(a.id, { code: a.code, localizable: a.is_localizable }));
+    // Un padre con variantes no se vende tal cual: se evalúan sus variantes (con lo que heredan de él)
+    let parentsWithKids = new Set<string>();
+    if (!onlyIds) {
+      const kids: { parent_id: string | null }[] = [];
+      for (let from = 0; ; from += PAGE) {
+        const { data } = await supabase.from('products').select('parent_id').eq('organization_id', orgId).not('parent_id', 'is', null).order('id').range(from, from + PAGE - 1);
+        kids.push(...(data ?? []));
+        if (!data || data.length < PAGE) break;
+      }
+      parentsWithKids = new Set(kids.map((k) => k.parent_id!));
     }
+    const selected = rows.filter((p) => !(p.kind === 'parent' && parentsWithKids.has(p.id)));
+
+    const catById = new Map(categories.map((c) => [c.id, c]));
+    const attrById = new Map<string, { code: string; localizable: boolean; level: string }>();
+    {
+      const { data } = await supabase.from('attributes').select('id, code, is_localizable, level').eq('organization_id', orgId);
+      (data ?? []).forEach((a) => attrById.set(a.id, { code: a.code, localizable: a.is_localizable, level: a.level }));
+    }
+    const inheritable = new Set([...attrById.values()].filter((a) => a.level !== 'sku').map((a) => a.code));
     const base = profile.locale || locales[0];
-    const products: MappingProduct[] = rows.map((p) => ({
-      id: p.id, sku: p.sku, name: p.name, status: p.status,
+
+    // Padres de las variantes (aunque no estén en el alcance), para heredar sus valores
+    const parentIds = [...new Set(selected.map((p) => p.parent_id).filter((id): id is string => Boolean(id)))];
+    const parentInfo = new Map<string, { sku: string; values: Record<string, Value> }>();
+    rows.forEach((r) => parentIds.includes(r.id) && parentInfo.set(r.id, { sku: r.sku, values: {} }));
+    const missing = parentIds.filter((id) => !parentInfo.has(id));
+    for (let i = 0; i < missing.length; i += 100) {
+      const { data } = await supabase.from('products').select('id, sku').in('id', missing.slice(i, i + 100));
+      (data ?? []).forEach((r) => parentInfo.set(r.id, { sku: r.sku, values: {} }));
+    }
+
+    const products: MappingProduct[] = selected.map((p) => ({
+      id: p.id, sku: p.sku, name: p.name, status: p.status, kind: p.kind,
+      parent_sku: p.parent_id ? parentInfo.get(p.parent_id)?.sku ?? null : null,
       category: catById.get(p.category_id ?? '')?.name ?? null, category_code: catById.get(p.category_id ?? '')?.code ?? null,
       values: {},
     }));
-    const byId = new Map(products.map((p) => [p.id, p]));
-    const ids = products.map((p) => p.id);
+    const targets = new Map<string, Record<string, Value>>(products.map((p) => [p.id, p.values]));
+    parentInfo.forEach((info, id) => { if (!targets.has(id)) targets.set(id, info.values); });
+    const ids = [...targets.keys()];
     for (let i = 0; i < ids.length; i += 100) {
       for (let from = 0; ; from += PAGE) {
         const { data, error } = await supabase.from('product_attributes').select('product_id, attribute_id, locale, value')
           .in('product_id', ids.slice(i, i + 100)).order('product_id').order('attribute_id').order('locale').range(from, from + PAGE - 1);
         if (error) throw new Error(error.message);
         for (const v of data ?? []) {
-          const p = byId.get(v.product_id); const a = attrById.get(v.attribute_id);
-          if (!p || !a) continue;
-          if (!a.localizable || v.locale === '') p.values[a.code] = v.value as Value;
+          const vals = targets.get(v.product_id); const a = attrById.get(v.attribute_id);
+          if (!vals || !a) continue;
+          if (!a.localizable || v.locale === '') vals[a.code] = v.value as Value;
           else {
-            p.values[`${a.code}@${v.locale}`] = v.value as Value;
-            if (v.locale === base) p.values[a.code] = v.value as Value;
-            else if (v.locale === locales[0] && p.values[a.code] === undefined) p.values[a.code] = v.value as Value;
+            vals[`${a.code}@${v.locale}`] = v.value as Value;
+            if (v.locale === base) vals[a.code] = v.value as Value;
+            else if (v.locale === locales[0] && vals[a.code] === undefined) vals[a.code] = v.value as Value;
           }
         }
         if (!data || data.length < PAGE) break;
+      }
+    }
+    // Herencia: lo que la variante no tiene lo toma del padre (salvo atributos de nivel sku)
+    for (const p of products) {
+      const parentId = selected.find((r) => r.id === p.id)?.parent_id;
+      const pv = parentId ? targets.get(parentId) : undefined;
+      if (!pv) continue;
+      for (const [k, v] of Object.entries(pv)) {
+        if (p.values[k] === undefined && inheritable.has(k.split('@')[0])) p.values[k] = v;
       }
     }
     return products;

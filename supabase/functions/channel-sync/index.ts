@@ -73,8 +73,10 @@ Deno.serve(async (req) => {
   }
 
   // 3) Sincronizar el lote
-  const items = (payload.items ?? []) as (Omit<SyncItem, 'images'> & { images: { path: string; alt: string | null }[] })[];
-  const paths = [...new Set(items.flatMap((i) => i.images.map((im) => im.path)))];
+  type RawImages = { images: { path: string; alt: string | null }[] };
+  type RawVariant = Omit<NonNullable<SyncItem['variants']>[number], 'images'> & RawImages;
+  const items = (payload.items ?? []) as (Omit<SyncItem, 'images' | 'variants'> & RawImages & { variants?: RawVariant[] })[];
+  const paths = [...new Set(items.flatMap((i) => [...i.images, ...(i.variants ?? []).flatMap((v) => v.images)].map((im) => im.path)))];
   const signed = new Map<string, string>();
   if (paths.length) {
     const { data } = await admin.storage.from('assets').createSignedUrls(paths, IMAGE_URL_TTL);
@@ -83,7 +85,8 @@ Deno.serve(async (req) => {
 
   const results: { sku: string; ok: boolean; message?: string }[] = [];
   for (const raw of items) {
-    const item: SyncItem = { ...raw, images: raw.images.flatMap((im) => (signed.has(im.path) ? [{ url: signed.get(im.path)!, alt: im.alt }] : [])) };
+    const sign = (list: RawImages['images']) => list.flatMap((im) => (signed.has(im.path) ? [{ url: signed.get(im.path)!, alt: im.alt }] : []));
+    const item: SyncItem = { ...raw, images: sign(raw.images), variants: (raw.variants ?? []).map((v) => ({ ...v, images: sign(v.images) })) };
     try {
       const out = await syncItem(ctx, item);
       await admin.rpc('channel_sync_result', {

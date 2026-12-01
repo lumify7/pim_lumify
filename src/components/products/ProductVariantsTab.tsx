@@ -38,7 +38,7 @@ export function ProductVariantsTab({
   canWrite: boolean;
   dirty: boolean;
   onOpen: (id: string) => void;
-  onCreate: (rows: NewVariant[]) => Promise<string | null>;
+  onCreate: (rows: NewVariant[], axes: string[]) => Promise<string | null>;
   onUnlink: (id: string) => Promise<string | null>;
 }) {
   const [adding, setAdding] = useState(false);
@@ -100,8 +100,8 @@ export function ProductVariantsTab({
 
       <AddVariantsModal open={adding} parent={parent} candidates={candidates} defaultAxes={defaultAxes} variants={variants}
         locale={locale} onClose={() => setAdding(false)}
-        onCreate={async (rows) => {
-          const err = await onCreate(rows);
+        onCreate={async (rows, axes) => {
+          const err = await onCreate(rows, axes);
           if (!err) setAdding(false);
           return err;
         }} />
@@ -127,7 +127,7 @@ function AddVariantsModal({ open, parent, candidates, defaultAxes, variants, loc
   variants: VariantRow[];
   locale: string;
   onClose: () => void;
-  onCreate: (rows: NewVariant[]) => Promise<string | null>;
+  onCreate: (rows: NewVariant[], axes: string[]) => Promise<string | null>;
 }) {
   const [axes, setAxes] = useState<string[]>([]);
   const [picked, setPicked] = useState<Record<string, string[]>>({}); // select: valores de opción
@@ -187,7 +187,7 @@ function AddVariantsModal({ open, parent, candidates, defaultAxes, variants, loc
     const dup = skus.find((s, i) => skus.indexOf(s) !== i);
     if (dup) return setError(`El SKU ${dup} está repetido.`);
     setBusy(true);
-    const err = await onCreate(chosen.map((r) => ({ sku: r.sku.trim(), name: r.name.trim(), values: r.values })));
+    const err = await onCreate(chosen.map((r) => ({ sku: r.sku.trim(), name: r.name.trim(), values: r.values })), axisAttrs.map((a) => a.code));
     setBusy(false);
     if (err) setError(err);
   }

@@ -139,7 +139,7 @@ export function feedUrl(origin: string, channelId: string, format: 'json' | 'csv
 }
 
 type FeedProduct = {
-  sku: string; name: string; status: string; category: { code: string; name: string } | null;
+  sku: string; parent_sku?: string | null; name: string; status: string; category: { code: string; name: string } | null;
   published_at: string | null; attributes: Record<string, Json>; assets: { name: string; main: boolean }[];
 };
 export type Feed = { channel: { locales: string[] }; products: FeedProduct[] };
@@ -168,6 +168,7 @@ export function feedToCsv(feed: Feed): string {
   const order = feed.channel.locales;
   const cols: { header: string; get: (p: FeedProduct) => string }[] = [
     { header: 'sku', get: (p) => p.sku },
+    { header: 'sku_padre', get: (p) => p.parent_sku ?? '' },
     { header: 'nombre', get: (p) => p.name },
     { header: 'estado', get: (p) => p.status },
     { header: 'categoria_codigo', get: (p) => p.category?.code ?? '' },
