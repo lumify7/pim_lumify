@@ -861,6 +861,145 @@ export type Database = {
           },
         ]
       }
+      mapping_profiles: {
+        Row: {
+          block_publish: boolean
+          category_id: string | null
+          channel_id: string | null
+          created_at: string
+          created_by: string | null
+          description: string | null
+          id: string
+          is_active: boolean
+          last_ready: number | null
+          last_run_at: string | null
+          last_total: number | null
+          locale: string | null
+          name: string
+          only_published: boolean
+          organization_id: string
+          rules: NonNullable<Json>
+          target_fields: NonNullable<Json>
+          template: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          block_publish?: boolean
+          category_id?: string | null
+          channel_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          last_ready?: number | null
+          last_run_at?: string | null
+          last_total?: number | null
+          locale?: string | null
+          name: string
+          only_published?: boolean
+          organization_id: string
+          rules?: NonNullable<Json>
+          target_fields?: NonNullable<Json>
+          template?: string
+          updated_at?: string
+        }
+        Update: {
+          block_publish?: boolean
+          category_id?: string | null
+          channel_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          last_ready?: number | null
+          last_run_at?: string | null
+          last_total?: number | null
+          locale?: string | null
+          name?: string
+          only_published?: boolean
+          organization_id?: string
+          rules?: NonNullable<Json>
+          target_fields?: NonNullable<Json>
+          template?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mapping_profiles_category_id_organization_id_fkey"
+            columns: ["category_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "mapping_profiles_channel_id_organization_id_fkey"
+            columns: ["channel_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "channels"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "mapping_profiles_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      mapping_readiness: {
+        Row: {
+          computed_at: string
+          issues: NonNullable<Json>
+          organization_id: string
+          product_id: string
+          profile_id: string
+          ready: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          computed_at?: string
+          issues?: NonNullable<Json>
+          organization_id: string
+          product_id: string
+          profile_id: string
+          ready: boolean
+        }
+        Update: {
+          computed_at?: string
+          issues?: NonNullable<Json>
+          organization_id?: string
+          product_id?: string
+          profile_id?: string
+          ready?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mapping_readiness_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mapping_readiness_product_id_organization_id_fkey"
+            columns: ["product_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "mapping_readiness_profile_id_organization_id_fkey"
+            columns: ["profile_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "mapping_profiles"
+            referencedColumns: ["id", "organization_id"]
+          },
+        ]
+      }
       organizations: {
         Row: {
           created_at: string
