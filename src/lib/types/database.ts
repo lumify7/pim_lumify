@@ -1490,8 +1490,10 @@ export type Database = {
           created_by: string | null
           family_id: string | null
           id: string
+          kind: string
           name: string
           organization_id: string
+          parent_id: string | null
           quality_score: number
           sku: string
           status: Database["public"]["Enums"]["product_status"]
@@ -1505,8 +1507,10 @@ export type Database = {
           created_by?: string | null
           family_id?: string | null
           id?: string
+          kind?: string
           name: string
           organization_id: string
+          parent_id?: string | null
           quality_score?: number
           sku: string
           status?: Database["public"]["Enums"]["product_status"]
@@ -1519,8 +1523,10 @@ export type Database = {
           created_by?: string | null
           family_id?: string | null
           id?: string
+          kind?: string
           name?: string
           organization_id?: string
+          parent_id?: string | null
           quality_score?: number
           sku?: string
           status?: Database["public"]["Enums"]["product_status"]
@@ -1547,6 +1553,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "organizations"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_parent_id_organization_id_fkey"
+            columns: ["parent_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id", "organization_id"]
           },
         ]
       }
@@ -2145,6 +2158,10 @@ export type Database = {
         }
         Returns: string
       }
+      create_variants: {
+        Args: { p_parent: string; p_rows: Json }
+        Returns: number
+      }
       dam_stats: { Args: Record<PropertyKey, never>; Returns: Json }
       dashboard_metrics: { Args: Record<PropertyKey, never>; Returns: Json }
       delete_workflow: { Args: { p_workflow: string }; Returns: undefined }
@@ -2186,14 +2203,17 @@ export type Database = {
           compliance: number
           filter_values: Json
           id: string
+          kind: string
           locales: string[]
           name: string
+          parent_id: string
           publishable: boolean
           quality: number
           short_description: string
           sku: string
           status: Database["public"]["Enums"]["product_status"]
           updated_at: string
+          variant_count: number
         }[]
       }
       publish_products: {

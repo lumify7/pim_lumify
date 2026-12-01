@@ -12,8 +12,16 @@ import { uploadAssets, type UploadResult } from '@/lib/damUpload';
 
 export type EditorProduct = {
   id: string; sku: string; name: string; status: ProductStatus; category_id: string | null; family_id: string | null;
+  kind: ProductKind; parent_id: string | null;
   completeness_score: number; quality_score: number;
 };
+export type ProductKind = 'simple' | 'parent' | 'variant';
+export type ProductRef = { id: string; sku: string; name: string; kind: ProductKind };
+export type VariantRow = { id: string; sku: string; name: string; status: ProductStatus; completeness_score: number; values: Record<string, Json> };
+/** Datos de padre/variantes de la ficha. `parentValues`: key `${attributeId}|${locale}` → valor del padre. */
+export type VariantContext = { parent: ProductRef | null; parentValues: ValueMap; variants: VariantRow[]; candidates: ProductRef[] };
+export type NewVariant = { sku: string; name: string; values: Record<string, Json> };
+
 export type EditorCompliance = { score: number; is_publishable: boolean; issues: ComplianceIssue[] };
 export type HistoryItem = {
   id: number; field: string; locale: string; old_value: string | null; new_value: string | null;
@@ -27,7 +35,7 @@ export type Regulation = {
 /** Datos para resolver la familia del producto (también con cambios sin guardar). */
 export type FamilyContext = {
   categories: { id: string; parent_id: string | null; family_id: string | null }[];
-  families: { id: string; name: string; regulation_codes: string[] }[];
+  families: { id: string; name: string; regulation_codes: string[]; variant_axes: string[] }[];
   links: { family_id: string; attribute_id: string; required: boolean; sort_order: number }[];
 };
 
@@ -47,6 +55,7 @@ export function useProductEditor(productId: string | null) {
   const [compliance, setCompliance] = useState<EditorCompliance | null>(null);
   const [regulations, setRegulations] = useState<Regulation[]>([]);
   const [history, setHistory] = useState<HistoryItem[]>([]);
+  const [variantCtx, setVariantCtx] = useState<VariantContext>({ parent: null, parentValues: {}, variants: [], candidates: [] });
   const [familyCtx, setFamilyCtx] = useState<FamilyContext>({ categories: [], families: [], links: [] });
   const [assets, setAssets] = useState<EditorAsset[]>([]);
   const [loading, setLoading] = useState(false);
@@ -55,8 +64,8 @@ export function useProductEditor(productId: string | null) {
   const load = useCallback(async () => {
     if (!productId) return;
     setLoading(true);
-    const [p, attrs, grps, vals, comp, regs, hist, ast, team, cats, fams, links] = await Promise.all([
-      supabase.from('products').select('id, sku, name, status, category_id, family_id, completeness_score, quality_score').eq('id', productId).single(),
+    const [p, attrs, grps, vals, comp, regs, hist, ast, team, cats, fams, links, kids, cands] = await Promise.all([
+      supabase.from('products').select('id, sku, name, status, category_id, family_id, kind, parent_id, completeness_score, quality_score').eq('id', productId).single(),
       supabase.from('attributes')
         .select('id, code, name, labels, description, type, level, status, group_id, is_required, is_filterable, is_pdp_visible, is_exportable, is_localizable, all_channels, options, regulation, sort_order')
         .eq('organization_id', orgId).eq('status', 'active').order('sort_order').order('name'),
@@ -70,8 +79,11 @@ export function useProductEditor(productId: string | null) {
         .eq('product_id', productId).order('sort_order').order('created_at'),
       supabase.from('users').select('id, full_name, email').eq('organization_id', orgId),
       supabase.from('categories').select('id, parent_id, family_id').eq('organization_id', orgId),
-      supabase.from('product_families').select('id, name, regulation_codes').eq('organization_id', orgId).order('name'),
+      supabase.from('product_families').select('id, name, regulation_codes, variant_axes').eq('organization_id', orgId).order('name'),
       supabase.from('family_attributes').select('family_id, attribute_id, required, sort_order').eq('organization_id', orgId),
+      supabase.from('products').select('id, sku, name, status, completeness_score, product_attributes(attribute_id, locale, value)')
+        .eq('parent_id', productId).order('sku'),
+      supabase.from('products').select('id, sku, name, kind').eq('organization_id', orgId).neq('kind', 'variant').neq('id', productId).order('sku').limit(2000),
     ]);
     const names = new Map((team.data ?? []).map((u) => [u.id, u.full_name || u.email]));
     const err = p.error || attrs.error || grps.error || vals.error;
@@ -80,7 +92,26 @@ export function useProductEditor(productId: string | null) {
       setLoading(false);
       return;
     }
-    setProduct({ ...p.data!, completeness_score: Number(p.data!.completeness_score) });
+    const prod = p.data!;
+    setProduct({ ...prod, kind: prod.kind as ProductKind, completeness_score: Number(prod.completeness_score) });
+    let parent: ProductRef | null = null;
+    let parentValues: ValueMap = {};
+    if (prod.parent_id) {
+      const [pp, pv] = await Promise.all([
+        supabase.from('products').select('id, sku, name, kind').eq('id', prod.parent_id).single(),
+        supabase.from('product_attributes').select('attribute_id, locale, value').eq('product_id', prod.parent_id),
+      ]);
+      if (pp.data) parent = { ...pp.data, kind: pp.data.kind as ProductKind };
+      parentValues = Object.fromEntries((pv.data ?? []).map((v) => [valueKey(v.attribute_id, v.locale), v.value]));
+    }
+    setVariantCtx({
+      parent, parentValues,
+      variants: (kids.data ?? []).map(({ product_attributes: pa, ...v }) => ({
+        ...v, completeness_score: Number(v.completeness_score),
+        values: Object.fromEntries((pa ?? []).map((x) => [valueKey(x.attribute_id, x.locale), x.value])),
+      })),
+      candidates: (cands.data ?? []).map((c) => ({ ...c, kind: c.kind as ProductKind })),
+    });
     // Los atributos de grupos de activos (DAM) no forman parte de la ficha
     const assetGroups = new Set((grps.data ?? []).filter((g) => g.scope === 'asset').map((g) => g.id));
     setAttributes((attrs.data ?? []).filter((a) => !a.group_id || !assetGroups.has(a.group_id)).map((a) => ({
@@ -109,8 +140,16 @@ export function useProductEditor(productId: string | null) {
    * Guarda los datos base y los valores de atributos que han cambiado.
    * `changes`: key → nuevo valor (null = borrar).
    */
-  async function save(base: Partial<Pick<EditorProduct, 'sku' | 'name' | 'category_id' | 'family_id'>>, changes: Record<string, Json | null>) {
+  async function save(base: Partial<Pick<EditorProduct, 'sku' | 'name' | 'category_id' | 'family_id' | 'kind' | 'parent_id'>>, changes: Record<string, Json | null>) {
     if (!product) return 'Producto no cargado';
+    // Si pasa a ser variante de un producto simple, ese producto se convierte en padre
+    if (base.kind === 'variant' && base.parent_id) {
+      const target = variantCtx.candidates.find((c) => c.id === base.parent_id);
+      if (target?.kind === 'simple') {
+        const { error } = await supabase.from('products').update({ kind: 'parent' }).eq('id', target.id);
+        if (error) return friendlyProductError(error);
+      }
+    }
     if (Object.keys(base).length) {
       const { error } = await supabase.from('products').update(base).eq('id', product.id);
       if (error) return friendlyProductError(error);
@@ -131,6 +170,23 @@ export function useProductEditor(productId: string | null) {
         .eq('product_id', product.id).eq('attribute_id', d.attribute_id).eq('locale', d.locale);
       if (error) return friendlyProductError(error);
     }
+    await load();
+    return null;
+  }
+
+  /** Crea variantes del producto (si era simple pasa a ser padre). Devuelve error o null. */
+  async function createVariants(rows: NewVariant[]): Promise<string | null> {
+    if (!product) return 'Producto no cargado';
+    const { error } = await supabase.rpc('create_variants', { p_parent: product.id, p_rows: rows as unknown as Json });
+    if (error) return friendlyProductError(error);
+    await load();
+    return null;
+  }
+
+  /** Separa una variante de este padre: pasa a ser un producto simple. */
+  async function unlinkVariant(id: string): Promise<string | null> {
+    const { error } = await supabase.from('products').update({ parent_id: null, kind: 'simple' }).eq('id', id);
+    if (error) return friendlyProductError(error);
     await load();
     return null;
   }
@@ -190,7 +246,7 @@ export function useProductEditor(productId: string | null) {
   }
 
   return {
-    product, attributes, groups, values, compliance, regulations, history, assets, familyCtx,
+    product, attributes, groups, values, compliance, regulations, history, assets, familyCtx, variantCtx, createVariants, unlinkVariant,
     loading, error, reload: load, save, setStatus,
     setMainAsset, unlinkAsset, linkAssets, searchAssets, uploadToProduct,
   };

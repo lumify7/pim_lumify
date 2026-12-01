@@ -929,6 +929,8 @@
   .pdp-list-header { background:var(--bg-surface); border-bottom:1px solid var(--border); }
   .pdp-list-header > div { padding:10px 10px; font-size:10px; font-weight:500; text-transform:uppercase; letter-spacing:.5px; color:var(--text-muted); }
   .pdp-list-row { border-bottom:1px solid var(--border); transition:background .12s; }
+  .pdp-list-row[data-variant] { background: rgba(99,102,241,0.035); }
+  .pdp-list-row[data-variant] .pdp-name { padding-left: 18px; }
   .pdp-list-row:last-child { border-bottom:none; }
   .pdp-list-row:hover { background:rgba(255,255,255,.02); }
   .pdp-list-row > div { padding:10px 10px; font-size:13px; }

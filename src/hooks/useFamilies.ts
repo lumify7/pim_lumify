@@ -104,7 +104,7 @@ export function useFamilies() {
   }
 
   /** Guarda nombre, descripción, regulaciones y la lista de atributos (con obligatorio y orden). */
-  async function saveFamily(id: string, patch: { name: string; description: string | null; regulation_codes: string[] },
+  async function saveFamily(id: string, patch: { name: string; description: string | null; regulation_codes: string[]; variant_axes: string[] },
     attrs: { attribute_id: string; required: boolean }[]): Promise<string | null> {
     const up = await supabase.from('product_families').update(patch).eq('id', id);
     if (up.error) return friendly(up.error);

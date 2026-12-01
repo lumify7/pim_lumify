@@ -12,7 +12,7 @@ import { formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 type DraftAttr = { attribute_id: string; required: boolean };
-type Draft = { name: string; description: string; regulation_codes: string[]; attrs: DraftAttr[] };
+type Draft = { name: string; description: string; regulation_codes: string[]; variant_axes: string[]; attrs: DraftAttr[] };
 
 const slug = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
 
@@ -33,7 +33,7 @@ export function FamiliesModule({ canWrite }: { canWrite: boolean }) {
 
   const active = f.families.find((x) => x.id === activeId) ?? null;
   const original = useMemo<Draft | null>(() => active && ({
-    name: active.name, description: active.description ?? '', regulation_codes: active.regulation_codes,
+    name: active.name, description: active.description ?? '', regulation_codes: active.regulation_codes, variant_axes: active.variant_axes,
     attrs: f.links.filter((l) => l.family_id === active.id).sort((a, b) => a.sort_order - b.sort_order)
       .map((l) => ({ attribute_id: l.attribute_id, required: l.required })),
   }), [active, f.links]);
@@ -92,7 +92,8 @@ export function FamiliesModule({ canWrite }: { canWrite: boolean }) {
     if (!draft.name.trim()) return toast('Falta el nombre', 'La familia necesita un nombre.', 'error');
     setSaving(true);
     const err = await f.saveFamily(active.id,
-      { name: draft.name.trim(), description: draft.description.trim() || null, regulation_codes: draft.regulation_codes }, draft.attrs);
+      { name: draft.name.trim(), description: draft.description.trim() || null, regulation_codes: draft.regulation_codes,
+        variant_axes: draft.variant_axes.filter((id) => draft.attrs.some((a) => a.attribute_id === id)) }, draft.attrs);
     setSaving(false);
     if (err) toast('No se ha podido guardar', err, 'error');
     else toast('Familia guardada', `Se han recalculado completitud y compliance de sus ${formatNumber(f.usage[active.id] ?? 0)} producto(s).`);
@@ -203,6 +204,23 @@ export function FamiliesModule({ canWrite }: { canWrite: boolean }) {
                     {canWrite && regFields.some((c) => attrByCode.has(c)) && <button className="mini-btn" style={{ marginTop: 6 }} onClick={addRegFields}>+ Añadirlos a la familia</button>}
                   </div>
                 )}
+              </div>
+
+              <div className="panel">
+                <div className="panel-title" style={{ marginBottom: 6 }}>Ejes de variante</div>
+                <div className="activity-time" style={{ marginBottom: 10 }}>
+                  Atributos que distinguen las variantes de un producto de esta familia (p. ej. talla y color, o contenido en ml). Aparecen preseleccionados al pulsar «+ Añadir variantes» en la ficha.
+                </div>
+                <div className="mf-checkbox-grid">
+                  {draft.attrs.map((d) => attrById.get(d.attribute_id)).filter((a): a is NonNullable<typeof a> => Boolean(a) && ['select', 'text', 'integer', 'decimal'].includes(a!.type)).map((a) => (
+                    <label key={a.id} className="mf-checkbox">
+                      <input type="checkbox" disabled={!canWrite} checked={draft.variant_axes.includes(a.id)}
+                        onChange={(e) => setD({ variant_axes: e.target.checked ? [...draft.variant_axes, a.id] : draft.variant_axes.filter((x) => x !== a.id) })} />
+                      {a.name}
+                    </label>
+                  ))}
+                  {!draft.attrs.length && <span className="activity-time">Añade primero atributos a la familia.</span>}
+                </div>
               </div>
 
               <div className="panel">

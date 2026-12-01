@@ -19,6 +19,9 @@ export type ProductRow = {
   channel_ids: string[];
   filter_values: Record<string, Json>;
   updated_at: string;
+  kind: 'simple' | 'parent' | 'variant';
+  parent_id: string | null;
+  variant_count: number;
 };
 
 export type ComplianceIssue = {

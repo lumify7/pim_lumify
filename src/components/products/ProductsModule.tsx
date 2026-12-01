@@ -123,6 +123,26 @@ export function ProductsModule({ canWrite }: { canWrite: boolean }) {
     };
   }, [products]);
 
+  // Variantes agrupadas bajo su padre (si el padre está en la lista); se despliegan con ▸
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const display = useMemo(() => {
+    const ids = new Set(filtered.map((p) => p.id));
+    const out: { p: ProductRow; depth: number; childCount: number }[] = [];
+    for (const p of filtered) {
+      if (p.parent_id && ids.has(p.parent_id)) continue;
+      const kids = p.kind === 'parent' ? filtered.filter((c) => c.parent_id === p.id) : [];
+      out.push({ p, depth: 0, childCount: kids.length });
+      if (expanded.has(p.id)) for (const c of kids) out.push({ p: c, depth: 1, childCount: 0 });
+    }
+    return out;
+  }, [filtered, expanded]);
+  const parentSku = (id: string | null) => products.find((x) => x.id === id)?.sku;
+  const toggleExpanded = (id: string) => setExpanded((e) => {
+    const n = new Set(e);
+    if (n.has(id)) n.delete(id); else n.add(id);
+    return n;
+  });
+
   const allVisibleSelected = filtered.length > 0 && filtered.every((p) => selected.has(p.id));
   const toggleOne = (id: string, on: boolean) => setSelected((s) => { const n = new Set(s); if (on) n.add(id); else n.delete(id); return n; });
   const toggleAll = (on: boolean) => setSelected(on ? new Set(filtered.map((p) => p.id)) : new Set());
@@ -345,16 +365,25 @@ export function ProductsModule({ canWrite }: { canWrite: boolean }) {
             <div className="pdp-empty">
               {products.length === 0 ? 'Aún no hay productos. Crea el primero con "+ Nuevo producto" o impórtalos desde Import / Export.' : 'No hay productos que coincidan.'}
             </div>
-          ) : filtered.map((p) => {
+          ) : display.map(({ p, depth, childCount }) => {
             const c = Number(p.completeness);
             const col = completenessColor(c);
             return (
               <div className={cn('pdp-list-row', selected.has(p.id) && 'selected')} key={p.id}
+                {...(depth > 0 ? { 'data-variant': '' } : {})}
                 onDoubleClick={() => setEditingId(p.id)} style={{ cursor: 'default' }}>
                 <div><input type="checkbox" className="pdp-row-checkbox" checked={selected.has(p.id)} onChange={(e) => toggleOne(p.id, e.target.checked)} aria-label={`Seleccionar ${p.sku}`} /></div>
                 <div><span className="pdp-sku">{p.sku}</span></div>
                 <div className="pdp-name">
+                  {depth > 0 && <span style={{ color: 'var(--text-muted)', marginRight: 4 }}>↳</span>}
                   <a href="#" onClick={(e) => { e.preventDefault(); setEditingId(p.id); }} style={{ color: 'inherit', textDecoration: 'none' }}>{p.name}</a>
+                  {p.kind === 'parent' && (
+                    <button className="mini-btn" style={{ fontSize: 10, padding: '1px 7px', marginLeft: 6 }} onClick={() => toggleExpanded(p.id)}
+                      disabled={!childCount} title={childCount ? undefined : 'Ninguna variante coincide con los filtros'}>
+                      {expanded.has(p.id) ? '▾' : '▸'} {p.variant_count} variante{p.variant_count === 1 ? '' : 's'}
+                    </button>
+                  )}
+                  {p.kind === 'variant' && depth === 0 && <span className="attr-tag" style={{ fontSize: 9, padding: '0 5px', marginLeft: 6 }}>variante de {parentSku(p.parent_id) ?? '—'}</span>}
                   {locale !== primary && !p.locales.includes(locale) && <span style={{ fontSize: 10, color: 'var(--warning)', marginLeft: 6 }}>⚠ sin traducir</span>}
                   {p.short_description && <small>{p.short_description}</small>}
                 </div>
@@ -412,7 +441,7 @@ export function ProductsModule({ canWrite }: { canWrite: boolean }) {
       <ProductCreateModal open={createOpen} categories={categories} onClose={() => setCreateOpen(false)} onCreate={handleCreate} />
 
       <ProductEditor productId={editingId} categories={categories} canWrite={canWrite}
-        onClose={() => setEditingId(null)} onChanged={reload} />
+        onClose={() => setEditingId(null)} onChanged={reload} onOpenProduct={setEditingId} />
 
       <ConfirmDialog open={Boolean(toDelete)} busy={busy} title="Eliminar productos"
         onCancel={() => setToDelete(null)} onConfirm={handleDelete}

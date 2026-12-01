@@ -66,6 +66,32 @@ export const DOCS: DocArticle[] = [
     ],
   },
   {
+    slug: 'variantes', title: 'Productos padre y variantes', icon: '⧉', summary: 'Tallas, tamaños y colores bajo un mismo producto.', href: '/productos',
+    sections: [
+      { heading: 'Conceptos', paragraphs: [
+        'Un producto padre agrupa sus variantes (p. ej. «Good Girl Blush» con 30, 50 y 80 ml). Cada variante tiene su propio SKU y hereda del padre todo lo que no cambia: descripciones, marca, imágenes, familia…',
+        'Los atributos de nivel «sku» (Atributos → Nivel) son propios de cada variante: EAN, talla, precio… No se heredan y no cuentan para la completitud del padre.',
+      ] },
+      { heading: 'Crear variantes desde el padre', steps: [
+        'Abre la ficha del producto y en «Tipo de producto» elige «Padre (con variantes)». Guarda.',
+        'Pestaña Variantes → + Añadir variantes.',
+        'Marca los atributos que distinguen las variantes y sus valores (p. ej. Contenido: 30, 50, 80).',
+        'Revisa los SKU y nombres propuestos y pulsa Crear. Se crean en borrador.',
+      ] },
+      { heading: 'Convertir un producto existente en variante', steps: [
+        'Abre su ficha → Tipo de producto → «Variante de otro producto».',
+        'Elige el padre. Si era un producto simple, pasa a ser padre automáticamente.',
+        'Guarda. Los campos vacíos mostrarán «Heredado de …» con el valor del padre; escribe un valor para sustituirlo solo en esa variante.',
+      ] },
+      { heading: 'Consejos', tips: [
+        'En Atributos → Familias fija los «ejes de variante» de cada familia para que aparezcan marcados al crear variantes.',
+        'En PDP / Búsqueda las variantes se agrupan bajo su padre: pulsa «▸ N variantes» para verlas.',
+        '«Separar» (⤫) en la pestaña Variantes convierte la variante en un producto simple sin borrar datos.',
+        'Si borras un padre, sus variantes pasan a ser productos simples.',
+      ] },
+    ],
+  },
+  {
     slug: 'productos', title: 'Productos, completitud y compliance', icon: '◉', summary: 'Fichas, idiomas, estados y requisitos legales.', href: '/productos',
     sections: [
       { heading: 'Estados', paragraphs: ['Borrador → Incompleto → Publicado. Solo se publica si cumple compliance; si deja de cumplir, pasa a Incompleto y se despublica de los canales.'] },

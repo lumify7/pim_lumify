@@ -58,6 +58,7 @@ Las migraciones están en `supabase/migrations/` y se aplican en orden:
 | `…0021_invited_status_fix.sql` | Estado «invitación pendiente» correcto para invitados por enlace o email |
 | `…0022_mapping_readiness.sql` | Mapping y readiness: perfiles, resultados y bloqueo opcional de publicación |
 | `…0023_support_tickets.sql` | Centro de ayuda: tickets de soporte y mensajes |
+| `…0025_product_variants.sql` | Productos padre y variantes: herencia de valores y familia, creación masiva de variantes, PDP agrupado |
 | `…0024_product_families.sql` | Familias de producto: atributos y obligatorios por familia, regulaciones sectoriales, herencia por categoría, plantillas |
 
 Para aplicarlas con la CLI de Supabase:
@@ -96,6 +97,8 @@ Cada cambio en un producto o en sus atributos recalcula:
 
 - **Completitud**: porcentaje de atributos obligatorios con valor. Con familia, los obligatorios de la familia; sin familia, los marcados como obligatorios en Atributos.
 - **Compliance**: puntuación por regulación e incidencias en `product_compliance`. Las generales (Omnibus, EAA 2025, Green Claims, AI Act) se aplican siempre; las sectoriales (Reg. 1007/2011, DPP/ESPR, Reg. (CE) 1223/2009) solo si la familia del producto las incluye.
+
+**Variantes**: un producto puede ser simple, padre o variante. Las variantes heredan del padre los atributos que no son de nivel «sku» (y su familia) mientras no tengan valor propio; la completitud y el compliance de cada variante se calculan con esos valores heredados. Desde la ficha del padre, «+ Añadir variantes» genera las combinaciones (talla × color…).
 
 **Familias de producto** (Atributos → Familias): cada familia define sus atributos, cuáles son obligatorios y sus regulaciones sectoriales. Un producto usa la familia de su ficha o, si no tiene, la de su categoría (o la superior más cercana). La ficha muestra solo los atributos de su familia. Plantillas: General, Textil y moda, Cosmética y perfumería.
 
@@ -208,7 +211,7 @@ npx supabase gen types typescript --project-id TU_PROJECT_REF > src/lib/types/da
 | 10 | Usuarios, roles y configuración | ✅ |
 | — | Mapping & Readiness | ✅ |
 | — | Familias de producto | ✅ |
-| — | Productos padre / variantes | En curso |
+| — | Productos padre / variantes | ✅ (canales, mapping e import/export de variantes: siguiente paso) |
 | — | Centro de ayuda (documentación, fórmulas, soporte con tickets) | ✅ |
 | — | Panel de plataforma (superadmin) | ✅ |
 | — | Cobro con Stripe y límites de plan | Pendiente |

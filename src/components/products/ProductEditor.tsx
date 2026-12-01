@@ -2,12 +2,13 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import { useProductEditor, valueKey } from '@/hooks/useProductEditor';
+import { useProductEditor, valueKey, type ProductKind } from '@/hooks/useProductEditor';
 import { useToast } from '@/hooks/useToast';
 import { LocaleSwitcher } from '@/components/products/LocaleSwitcher';
 import { ProductAssetsTab } from '@/components/products/ProductAssetsTab';
 import { ProductChannelsTab } from '@/components/products/ProductChannelsTab';
 import { ProductWorkflowsTab } from '@/components/products/ProductWorkflowsTab';
+import { ProductVariantsTab } from '@/components/products/ProductVariantsTab';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { orgLocales } from '@/lib/locales';
@@ -27,8 +28,10 @@ const STATUS_LABEL: Record<string, string> = { published: 'Publicado', draft: 'B
 type Tab = string; // 'ficha' | 'grp:<id>' | 'dam' | 'compliance' | 'timeline'
 
 export function ProductEditor({
-  productId, categories, canWrite, onClose, onChanged,
+  productId, categories, canWrite, onClose, onChanged, onOpenProduct,
 }: {
+  /** Abre otra ficha (padre o variante) en este mismo editor. */
+  onOpenProduct?: (id: string) => void;
   productId: string | null;
   categories: CategoryOption[];
   canWrite: boolean;
@@ -39,6 +42,7 @@ export function ProductEditor({
   const perms = usePermissions();
   const {
     product, attributes: allAttributes, groups, values, compliance, regulations: allRegulations, history, assets, familyCtx,
+    variantCtx, createVariants, unlinkVariant,
     loading, error, save, setStatus,
     setMainAsset, unlinkAsset, linkAssets, searchAssets, uploadToProduct,
   } =
@@ -49,14 +53,15 @@ export function ProductEditor({
   const [locale, setLocale] = useState(primary);
   // Idiomas configurados que el usuario ha añadido a esta ficha (aún sin contenido)
   const [extraLocales, setExtraLocales] = useState<string[]>([]);
-  const [base, setBase] = useState<{ sku: string; name: string; category_id: string | null; family_id: string | null }>({ sku: '', name: '', category_id: null, family_id: null });
+  const [base, setBase] = useState<{ sku: string; name: string; category_id: string | null; family_id: string | null; kind: ProductKind; parent_id: string | null }>(
+    { sku: '', name: '', category_id: null, family_id: null, kind: 'simple', parent_id: null });
   const [changes, setChanges] = useState<Record<string, Json | null>>({});
   // Texto tal cual lo escribe el usuario (sin recortar) para que los espacios no se pierdan
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (product) setBase({ sku: product.sku, name: product.name, category_id: product.category_id, family_id: product.family_id });
+    if (product) setBase({ sku: product.sku, name: product.name, category_id: product.category_id, family_id: product.family_id, kind: product.kind, parent_id: product.parent_id });
     setChanges({});
     setDrafts({});
   }, [product]);
@@ -73,7 +78,8 @@ export function ProductEditor({
     return Array.from(new Set([primary, ...withContent, ...extraLocales]));
   }, [values, primary, extraLocales]);
 
-  const baseDirty = Boolean(product && (base.sku !== product.sku || base.name !== product.name || base.category_id !== product.category_id || base.family_id !== product.family_id));
+  const baseDirty = Boolean(product && (base.sku !== product.sku || base.name !== product.name || base.category_id !== product.category_id || base.family_id !== product.family_id
+    || base.kind !== product.kind || base.parent_id !== product.parent_id));
 
   // ── Familia: la de la ficha o la de la categoría (o su superior más cercana) ──
   const categoryFamilyId = useMemo(() => {
@@ -131,9 +137,23 @@ export function ProductEditor({
     if (k in changes) return changes[k] ?? undefined;
     return values[k];
   };
-  const isFilled = (a: Attribute) => {
-    const v = current(a);
-    return v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && v.length === 0);
+  const hasValue = (v: Json | undefined) => v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && v.length === 0);
+  // Valor del padre que hereda una variante (solo atributos que no son de nivel «sku»)
+  const inherited = (a: Attribute): Json | undefined =>
+    product?.parent_id && a.level !== 'sku' ? variantCtx.parentValues[keyFor(a)] : undefined;
+  const isFilled = (a: Attribute) => hasValue(current(a)) || hasValue(inherited(a));
+  const inheritedText = (a: Attribute) => {
+    const v = inherited(a);
+    if (!hasValue(v)) return null;
+    if (a.type === 'select') {
+      const o = a.options.find((x) => x.value === String(v));
+      return o ? optionLabel(o, locale) : String(v);
+    }
+    if (a.type === 'multiselect' && Array.isArray(v)) {
+      return v.map((x) => { const o = a.options.find((y) => y.value === String(x)); return o ? optionLabel(o, locale) : String(x); }).join(', ');
+    }
+    const t = displayValue(v);
+    return t.length > 140 ? `${t.slice(0, 140)}…` : t;
   };
 
   function setValue(a: Attribute, input: string | boolean | string[]) {
@@ -154,6 +174,12 @@ export function ProductEditor({
     onClose();
   }
 
+  function openOther(id: string) {
+    if (!onOpenProduct) return;
+    if (dirty && !window.confirm('Hay cambios sin guardar. ¿Abrir el otro producto sin guardar?')) return;
+    onOpenProduct(id);
+  }
+
   async function handleSave() {
     if (!product) return;
     if (!base.sku.trim() || !base.name.trim()) return toast('Campos requeridos', 'El SKU y el nombre no pueden estar vacíos.', 'error');
@@ -163,6 +189,11 @@ export function ProductEditor({
     if (base.name !== product.name) patch.name = base.name.trim();
     if (base.category_id !== product.category_id) patch.category_id = base.category_id;
     if (base.family_id !== product.family_id) patch.family_id = base.family_id;
+    if (base.kind !== product.kind || base.parent_id !== product.parent_id) {
+      if (base.kind === 'variant' && !base.parent_id) { setSaving(false); return toast('Falta el producto padre', 'Elige de qué producto es variante.', 'error'); }
+      patch.kind = base.kind;
+      patch.parent_id = base.kind === 'variant' ? base.parent_id : null;
+    }
     const err = await save(patch, changes);
     setSaving(false);
     if (err) return toast('No se han podido guardar los cambios', err, 'error');
@@ -236,11 +267,15 @@ export function ProductEditor({
           {a.is_required && <><span className="pf-req-star">★</span><span className="pf-req-badge">Obligatorio</span></>}
           {a.is_localizable && <span className="pf-loc-badge">{locale}</span>}
           {a.regulation && <span className="attr-tag attr-tag-reg" style={{ fontSize: 9, padding: '0 5px' }}>⚖ {a.regulation}</span>}
+          {base.kind === 'parent' && a.level === 'sku' && <span className="attr-tag" style={{ fontSize: 9, padding: '0 5px' }} title="Atributo de nivel sku: cada variante tiene su propio valor">Por variante</span>}
           {outOfFamily.has(a.id) && <span className="attr-tag" style={{ fontSize: 9, padding: '0 5px' }} title="Tiene valor, pero no pertenece a la familia del producto">Fuera de la familia</span>}
           <span style={{ flex: 1 }} />
           <div className={cn('pf-dot', isFilled(a) ? 'full' : 'empty')} />
         </div>
         {control}
+        {!hasValue(current(a)) && inheritedText(a) && (
+          <div className="mf-hint" style={{ marginTop: 4 }}>↳ Heredado de {variantCtx.parent?.sku ?? 'el padre'}: <span style={{ color: 'var(--text-secondary)' }}>{inheritedText(a)}</span>. Escribe un valor para sustituirlo en esta variante.</div>
+        )}
         {a.description && <div className="mf-hint" style={{ marginTop: 4 }}>{a.description}</div>}
       </div>
     );
@@ -281,6 +316,9 @@ export function ProductEditor({
           {groupTabs.map((g) => (
             <button key={g.id} className={cn('pdp-editor-tab', tab === `grp:${g.id}` && 'active')} onClick={() => setTab(`grp:${g.id}`)}>{g.name}</button>
           ))}
+          {(product?.kind === 'parent' || base.kind === 'parent') && (
+            <button className={cn('pdp-editor-tab', tab === 'variantes' && 'active')} onClick={() => setTab('variantes')}>Variantes ({variantCtx.variants.length})</button>
+          )}
           <button className={cn('pdp-editor-tab', tab === 'dam' && 'active')} onClick={() => setTab('dam')}>Activos DAM</button>
           <button className={cn('pdp-editor-tab', tab === 'canales' && 'active')} onClick={() => setTab('canales')}>Canales</button>
           <button className={cn('pdp-editor-tab', tab === 'workflows' && 'active')} onClick={() => setTab('workflows')}>Workflows</button>
@@ -326,6 +364,20 @@ export function ProductEditor({
                 </span>
               </div>
 
+              {product.parent_id && variantCtx.parent && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', borderRadius: 8, marginBottom: 14,
+                  background: 'rgba(99,102,241,0.08)', border: '1px solid rgba(99,102,241,0.25)', fontSize: 13 }}>
+                  <span>↳ Variante de <strong>{variantCtx.parent.sku}</strong> · {variantCtx.parent.name}. Los campos vacíos muestran el valor heredado del padre.</span>
+                  {onOpenProduct && <button className="mini-btn" style={{ marginLeft: 'auto' }} onClick={() => openOther(variantCtx.parent!.id)}>Abrir padre</button>}
+                </div>
+              )}
+              {product.kind === 'parent' && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', borderRadius: 8, marginBottom: 14,
+                  background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.25)', fontSize: 13 }}>
+                  <span>◆ Producto padre con {variantCtx.variants.length} variante(s). Lo que rellenes aquí lo heredan todas.</span>
+                  <button className="mini-btn" style={{ marginLeft: 'auto' }} onClick={() => setTab('variantes')}>Ver variantes</button>
+                </div>
+              )}
               <div className="ficha-group-section">
                 <div className="ficha-group-title">Datos del producto</div>
                 <div className="modal-grid-2">
@@ -347,6 +399,31 @@ export function ProductEditor({
                       <option key={c.id} value={c.id}>{c.tree_name ? `${c.tree_name} › ` : ''}{'  '.repeat(c.level - 1)}{c.name}</option>
                     ))}
                   </select>
+                </div>
+                <div className="pf-row">
+                  <div className="pf-label-row"><span className="pf-label">Tipo de producto</span></div>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    {([['simple', 'Producto simple'], ['parent', 'Padre (con variantes)'], ['variant', 'Variante de otro producto']] as const).map(([k, l]) => {
+                      const locked = product.kind === 'parent' && variantCtx.variants.length > 0 && k !== 'parent';
+                      return (
+                        <button key={k} type="button" className={cn('pdp-lang-option', base.kind === k && 'active')} disabled={!canWrite || locked}
+                          title={locked ? 'Tiene variantes: sepáralas o elimínalas antes de cambiar el tipo' : undefined}
+                          onClick={() => setBase((b) => ({ ...b, kind: k, parent_id: k === 'variant' ? b.parent_id : null }))}>{l}</button>
+                      );
+                    })}
+                  </div>
+                  {base.kind === 'variant' && (
+                    <select className="mf-select" style={{ marginTop: 8 }} aria-label="Producto padre" disabled={!canWrite} value={base.parent_id ?? ''}
+                      onChange={(e) => setBase((b) => ({ ...b, parent_id: e.target.value || null }))}>
+                      <option value="">— Elige el producto padre —</option>
+                      {variantCtx.candidates.map((c) => <option key={c.id} value={c.id}>{c.sku} · {c.name}{c.kind === 'simple' ? ' (pasará a ser padre)' : ''}</option>)}
+                    </select>
+                  )}
+                  <div className="mf-hint" style={{ marginTop: 4 }}>
+                    {base.kind === 'parent' ? 'Guarda y usa la pestaña «Variantes» para crear sus tallas, tamaños, colores…'
+                      : base.kind === 'variant' ? 'La variante hereda del padre los datos que no sean de nivel «sku» mientras no tenga valor propio.'
+                        : 'Un producto sin variantes.'}
+                  </div>
                 </div>
                 <div className="pf-row">
                   <div className="pf-label-row"><label className="pf-label" htmlFor="pe-family">Familia</label></div>
@@ -384,6 +461,20 @@ export function ProductEditor({
           ) : tab === 'canales' ? (
             <ProductChannelsTab productId={product.id} publishable={compliance?.is_publishable ?? true}
               canWrite={perms.canWrite('canales')} onChanged={onChanged} />
+          ) : tab === 'variantes' ? (
+            <ProductVariantsTab parent={{ sku: product.sku, name: product.name }} attributes={allAttributes}
+              defaultAxes={family?.variant_axes ?? []} variants={variantCtx.variants} locale={locale} canWrite={canWrite}
+              dirty={dirty} onOpen={openOther}
+              onCreate={async (rows) => {
+                const err = await createVariants(rows);
+                if (!err) { toast('Variantes creadas', `${rows.length} variante(s) de ${product.sku} en borrador.`); onChanged(); }
+                return err;
+              }}
+              onUnlink={async (id) => {
+                const err = await unlinkVariant(id);
+                if (err) toast('No se ha podido separar', err, 'error'); else { toast('Variante separada', 'Ahora es un producto simple.'); onChanged(); }
+                return err;
+              }} />
           ) : tab === 'workflows' ? (
             <ProductWorkflowsTab product={{ id: product.id, sku: product.sku, name: product.name }} canStart={perms.canWrite('workflows')} />
           ) : tab === 'compliance' ? (
