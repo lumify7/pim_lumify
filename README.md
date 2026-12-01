@@ -58,6 +58,7 @@ Las migraciones están en `supabase/migrations/` y se aplican en orden:
 | `…0021_invited_status_fix.sql` | Estado «invitación pendiente» correcto para invitados por enlace o email |
 | `…0022_mapping_readiness.sql` | Mapping y readiness: perfiles, resultados y bloqueo opcional de publicación |
 | `…0023_support_tickets.sql` | Centro de ayuda: tickets de soporte y mensajes |
+| `…0024_product_families.sql` | Familias de producto: atributos y obligatorios por familia, regulaciones sectoriales, herencia por categoría, plantillas |
 
 Para aplicarlas con la CLI de Supabase:
 
@@ -93,8 +94,10 @@ No se puede asignar desde la aplicación.
 
 Cada cambio en un producto o en sus atributos recalcula:
 
-- **Completitud**: porcentaje de atributos obligatorios activos con valor.
-- **Compliance**: puntuación por regulación (DPP/ESPR, Reg. 1007/2011, Directiva Omnibus, EAA 2025, Green Claims, AI Act) e incidencias en `product_compliance`.
+- **Completitud**: porcentaje de atributos obligatorios con valor. Con familia, los obligatorios de la familia; sin familia, los marcados como obligatorios en Atributos.
+- **Compliance**: puntuación por regulación e incidencias en `product_compliance`. Las generales (Omnibus, EAA 2025, Green Claims, AI Act) se aplican siempre; las sectoriales (Reg. 1007/2011, DPP/ESPR, Reg. (CE) 1223/2009) solo si la familia del producto las incluye.
+
+**Familias de producto** (Atributos → Familias): cada familia define sus atributos, cuáles son obligatorios y sus regulaciones sectoriales. Un producto usa la familia de su ficha o, si no tiene, la de su categoría (o la superior más cercana). La ficha muestra solo los atributos de su familia. Plantillas: General, Textil y moda, Cosmética y perfumería.
 
 Un producto con incidencias bloqueantes no se puede publicar en ningún canal.
 
@@ -204,7 +207,9 @@ npx supabase gen types typescript --project-id TU_PROJECT_REF > src/lib/types/da
 | 9 | Workflows | ✅ |
 | 10 | Usuarios, roles y configuración | ✅ |
 | — | Mapping & Readiness | ✅ |
+| — | Familias de producto | ✅ |
+| — | Productos padre / variantes | En curso |
 | — | Centro de ayuda (documentación, fórmulas, soporte con tickets) | ✅ |
 | — | Panel de plataforma (superadmin) | ✅ |
-| — | Panel de superadmin (empresas, planes, pagos) | Pendiente |
-| — | Mapping, GDSN | Próximamente |
+| — | Cobro con Stripe y límites de plan | Pendiente |
+| — | GDSN | Próximamente |

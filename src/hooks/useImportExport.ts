@@ -79,7 +79,7 @@ export function useImportExport() {
   const loadReference = useCallback(async () => {
     const [tr, cats, grps, attrs] = await Promise.all([
       supabase.from('category_trees').select('id, name').eq('organization_id', orgId).order('name'),
-      supabase.from('categories').select('id, tree_id, parent_id, code, name, description, level, status, sort_order')
+      supabase.from('categories').select('id, tree_id, parent_id, code, name, description, level, status, sort_order, family_id')
         .eq('organization_id', orgId).order('sort_order').order('name'),
       supabase.from('attribute_groups').select('id, name, sort_order, scope').eq('organization_id', orgId).order('sort_order'),
       supabase.from('attributes')

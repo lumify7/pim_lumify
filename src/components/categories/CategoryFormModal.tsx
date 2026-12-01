@@ -8,8 +8,9 @@ import {
 } from '@/lib/categories';
 
 export function CategoryFormModal({
-  open, category, categories, trees, activeTreeId, onClose, onSave,
+  open, category, categories, trees, activeTreeId, families, onClose, onSave,
 }: {
+  families: { id: string; name: string }[];
   open: boolean;
   category: Category | null;     // null = crear
   categories: Category[];
@@ -29,7 +30,7 @@ export function CategoryFormModal({
     if (category) {
       setForm({
         code: category.code, name: category.name, description: category.description ?? '',
-        tree_id: category.tree_id, parent_id: category.parent_id, status: category.status,
+        tree_id: category.tree_id, parent_id: category.parent_id, status: category.status, family_id: category.family_id,
       });
     } else {
       setForm({ code: suggestCode(categories), name: '', description: '', tree_id: activeTreeId, parent_id: null, status: 'draft' });
@@ -41,6 +42,18 @@ export function CategoryFormModal({
     const excluded = category ? descendantIds(categories, category.id) : new Set<string>();
     return depthFirst(categories.filter((c) => c.tree_id === form.tree_id && !excluded.has(c.id)));
   }, [categories, category, form.tree_id]);
+
+  // Familia que heredaría de sus categorías superiores
+  const inheritedFamily = useMemo(() => {
+    let pid = form.parent_id;
+    for (let i = 0; pid && i < 50; i++) {
+      const p = categories.find((c) => c.id === pid);
+      if (!p) break;
+      if (p.family_id) return families.find((f) => f.id === p.family_id)?.name ?? null;
+      pid = p.parent_id;
+    }
+    return null;
+  }, [form.parent_id, categories, families]);
 
   const hasChildren = Boolean(category && categories.some((c) => c.parent_id === category.id));
   const set = <K extends keyof CategoryInput>(k: K, v: CategoryInput[K]) => setForm((f) => ({ ...f, [k]: v }));
@@ -111,6 +124,15 @@ export function CategoryFormModal({
             ))}
           </select>
         </div>
+      </div>
+
+      <div className="modal-section-title">Familia de producto</div>
+      <div className="mf-group">
+        <select className="mf-select" id="cf-family" aria-label="Familia" value={form.family_id ?? ''} onChange={(e) => set('family_id', e.target.value || null)}>
+          <option value="">{inheritedFamily ? `Heredar de la categoría padre (${inheritedFamily})` : '— Sin familia —'}</option>
+          {families.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+        </select>
+        <span className="mf-hint">Los productos de esta categoría (y de sus subcategorías sin familia propia) usarán sus atributos y regulaciones. Una ficha puede indicar otra.</span>
       </div>
 
       <div className="modal-section-title">Configuración</div>

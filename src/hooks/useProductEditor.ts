@@ -11,7 +11,7 @@ import { searchTerm, type AssetType } from '@/lib/dam';
 import { uploadAssets, type UploadResult } from '@/lib/damUpload';
 
 export type EditorProduct = {
-  id: string; sku: string; name: string; status: ProductStatus; category_id: string | null;
+  id: string; sku: string; name: string; status: ProductStatus; category_id: string | null; family_id: string | null;
   completeness_score: number; quality_score: number;
 };
 export type EditorCompliance = { score: number; is_publishable: boolean; issues: ComplianceIssue[] };
@@ -22,6 +22,13 @@ export type HistoryItem = {
 export type EditorAsset = { id: string; file_name: string; file_type: AssetType; file_path: string; alt_text: string | null; is_main: boolean };
 export type Regulation = {
   code: string; name: string; description: string | null; icon: string | null; deadline_label: string | null;
+  applies_by_default: boolean; required_attributes: string[]; recommended_attributes: string[];
+};
+/** Datos para resolver la familia del producto (también con cambios sin guardar). */
+export type FamilyContext = {
+  categories: { id: string; parent_id: string | null; family_id: string | null }[];
+  families: { id: string; name: string; regulation_codes: string[] }[];
+  links: { family_id: string; attribute_id: string; required: boolean; sort_order: number }[];
 };
 
 /** key = `${attributeId}|${locale}` */
@@ -40,6 +47,7 @@ export function useProductEditor(productId: string | null) {
   const [compliance, setCompliance] = useState<EditorCompliance | null>(null);
   const [regulations, setRegulations] = useState<Regulation[]>([]);
   const [history, setHistory] = useState<HistoryItem[]>([]);
+  const [familyCtx, setFamilyCtx] = useState<FamilyContext>({ categories: [], families: [], links: [] });
   const [assets, setAssets] = useState<EditorAsset[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,20 +55,23 @@ export function useProductEditor(productId: string | null) {
   const load = useCallback(async () => {
     if (!productId) return;
     setLoading(true);
-    const [p, attrs, grps, vals, comp, regs, hist, ast, team] = await Promise.all([
-      supabase.from('products').select('id, sku, name, status, category_id, completeness_score, quality_score').eq('id', productId).single(),
+    const [p, attrs, grps, vals, comp, regs, hist, ast, team, cats, fams, links] = await Promise.all([
+      supabase.from('products').select('id, sku, name, status, category_id, family_id, completeness_score, quality_score').eq('id', productId).single(),
       supabase.from('attributes')
         .select('id, code, name, labels, description, type, level, status, group_id, is_required, is_filterable, is_pdp_visible, is_exportable, is_localizable, all_channels, options, regulation, sort_order')
         .eq('organization_id', orgId).eq('status', 'active').order('sort_order').order('name'),
       supabase.from('attribute_groups').select('id, name, sort_order, scope').eq('organization_id', orgId).order('sort_order'),
       supabase.from('product_attributes').select('attribute_id, locale, value').eq('product_id', productId),
       supabase.from('product_compliance').select('score, is_publishable, issues').eq('product_id', productId).maybeSingle(),
-      supabase.from('compliance_regulations').select('code, name, description, icon, deadline_label').eq('is_active', true).order('sort_order'),
+      supabase.from('compliance_regulations').select('code, name, description, icon, deadline_label, applies_by_default, required_attributes, recommended_attributes').eq('is_active', true).order('sort_order'),
       supabase.from('product_history').select('id, field, locale, old_value, new_value, created_at, user_id')
         .eq('product_id', productId).order('created_at', { ascending: false }).limit(100),
       supabase.from('product_assets').select('is_main, sort_order, created_at, assets(id, file_name, file_type, file_path, alt_text)')
         .eq('product_id', productId).order('sort_order').order('created_at'),
       supabase.from('users').select('id, full_name, email').eq('organization_id', orgId),
+      supabase.from('categories').select('id, parent_id, family_id').eq('organization_id', orgId),
+      supabase.from('product_families').select('id, name, regulation_codes').eq('organization_id', orgId).order('name'),
+      supabase.from('family_attributes').select('family_id, attribute_id, required, sort_order').eq('organization_id', orgId),
     ]);
     const names = new Map((team.data ?? []).map((u) => [u.id, u.full_name || u.email]));
     const err = p.error || attrs.error || grps.error || vals.error;
@@ -79,6 +90,7 @@ export function useProductEditor(productId: string | null) {
     setValues(Object.fromEntries((vals.data ?? []).map((v) => [valueKey(v.attribute_id, v.locale), v.value])));
     setCompliance(comp.data ? { ...comp.data, issues: (comp.data.issues ?? []) as unknown as ComplianceIssue[] } : null);
     setRegulations(regs.data ?? []);
+    setFamilyCtx({ categories: cats.data ?? [], families: fams.data ?? [], links: links.data ?? [] });
     setHistory((hist.data ?? []).map(({ user_id, ...h }) => ({ ...h, user_name: (user_id && names.get(user_id)) || null })));
     setAssets((ast.data ?? []).flatMap((r) => (r.assets ? [{ ...r.assets, is_main: r.is_main }] : [])));
     setError(null);
@@ -97,7 +109,7 @@ export function useProductEditor(productId: string | null) {
    * Guarda los datos base y los valores de atributos que han cambiado.
    * `changes`: key → nuevo valor (null = borrar).
    */
-  async function save(base: Partial<Pick<EditorProduct, 'sku' | 'name' | 'category_id'>>, changes: Record<string, Json | null>) {
+  async function save(base: Partial<Pick<EditorProduct, 'sku' | 'name' | 'category_id' | 'family_id'>>, changes: Record<string, Json | null>) {
     if (!product) return 'Producto no cargado';
     if (Object.keys(base).length) {
       const { error } = await supabase.from('products').update(base).eq('id', product.id);
@@ -178,7 +190,7 @@ export function useProductEditor(productId: string | null) {
   }
 
   return {
-    product, attributes, groups, values, compliance, regulations, history, assets,
+    product, attributes, groups, values, compliance, regulations, history, assets, familyCtx,
     loading, error, reload: load, save, setStatus,
     setMainAsset, unlinkAsset, linkAssets, searchAssets, uploadToProduct,
   };

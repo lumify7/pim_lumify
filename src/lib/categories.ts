@@ -12,6 +12,7 @@ export type Category = {
   level: number;
   status: LifecycleStatus;
   sort_order: number;
+  family_id: string | null;
 };
 
 export type CategoryTree = { id: string; name: string };
@@ -23,6 +24,7 @@ export type CategoryInput = {
   tree_id: string;
   parent_id: string | null;
   status: LifecycleStatus;
+  family_id?: string | null;
 };
 
 export const CAT_STATUSES: { value: LifecycleStatus; label: string; tag: string }[] = [

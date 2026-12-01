@@ -12,7 +12,8 @@ export const DOCS: DocArticle[] = [
       { heading: 'El recorrido recomendado', steps: [
         'Configuración → Idiomas: añade los idiomas en los que vas a trabajar.',
         'Atributos: revisa los atributos de ejemplo y crea los tuyos (agrúpalos por temas).',
-        'Categorías: crea tu árbol de categorías (o impórtalo desde Import/Export).',
+        'Atributos → Familias: crea una familia por tipo de producto (p. ej. Cosmética, Textil) con sus atributos y regulaciones.',
+        'Categorías: crea tu árbol de categorías (o impórtalo desde Import/Export) y asigna a cada una su familia.',
         'Productos: crea tus productos o impórtalos con un perfil de Import/Export.',
         'DAM: sube imágenes y vincúlalas a los productos (la primera imagen es la principal).',
         'Canales: crea tus canales (Shopify, WooCommerce, feed…) y publica.',
@@ -20,7 +21,8 @@ export const DOCS: DocArticle[] = [
       ] },
       { heading: 'Conceptos clave', paragraphs: [
         'Completitud: porcentaje de atributos obligatorios rellenos.',
-        'Compliance: requisitos legales (DPP, etiquetado textil, Omnibus, accesibilidad, green claims). Un producto que no cumple no se puede publicar.',
+        'Familia: el tipo de producto. Decide qué atributos se piden, cuáles son obligatorios y qué regulaciones sectoriales aplican.',
+        'Compliance: requisitos legales (Omnibus, accesibilidad y green claims para todos; textil, DPP o cosméticos según la familia). Un producto que no cumple no se puede publicar.',
         'Readiness: si un producto tiene todo lo que pide un canal concreto, con sus reglas y transformaciones.',
       ] },
     ],
@@ -36,6 +38,31 @@ export const DOCS: DocArticle[] = [
         'Exportable y canales visibles: controlan qué sale en cada feed.',
       ] },
       { heading: 'Grupos de metadatos DAM', paragraphs: ['Un grupo marcado como «Metadatos DAM» contiene atributos de los activos (créditos, derechos…), no de los productos.'] },
+    ],
+  },
+  {
+    slug: 'familias', title: 'Familias de producto', icon: '◆', summary: 'Atributos y regulaciones según el tipo de producto.', href: '/atributos/familias',
+    sections: [
+      { heading: '¿Para qué sirven?', paragraphs: [
+        'No todos los productos necesitan los mismos datos: un perfume no tiene composición de fibras y una camiseta no tiene lista INCI. Una familia define qué atributos tiene un tipo de producto, cuáles son obligatorios y qué regulaciones sectoriales le aplican.',
+      ] },
+      { heading: 'Crear una familia', steps: [
+        'Atributos → pestaña Familias de producto → + Nueva familia.',
+        'Empieza vacía o con una plantilla (General, Textil y moda, Cosmética y perfumería). La plantilla reutiliza tus atributos y crea los que falten.',
+        'Añade o quita atributos, ordénalos y marca cuáles son obligatorios.',
+        'Marca las regulaciones sectoriales que aplican y pulsa Guardar.',
+      ] },
+      { heading: 'Asignarla a los productos', tips: [
+        'En Categorías: edita la categoría y elige la familia. Sus productos y los de sus subcategorías (si no tienen otra) la heredan.',
+        'En la ficha del producto: el campo Familia permite elegir otra distinta a la de su categoría.',
+        'Sin familia: se muestran todos los atributos, cuentan los obligatorios generales y solo se aplican las regulaciones generales.',
+      ] },
+      { heading: 'Qué cambia en el producto', tips: [
+        'La ficha muestra solo los atributos de su familia y los que pidan sus regulaciones.',
+        'La completitud se calcula con los obligatorios de la familia.',
+        'Compliance: Omnibus, accesibilidad, green claims y AI Act se aplican siempre; Reg. 1007/2011 (textil), DPP/ESPR y Reg. (CE) 1223/2009 (cosméticos) solo si la familia los incluye.',
+        'Si un atributo fuera de la familia ya tenía valor, se sigue mostrando con la etiqueta «Fuera de la familia» para que no pierdas datos.',
+      ] },
     ],
   },
   {

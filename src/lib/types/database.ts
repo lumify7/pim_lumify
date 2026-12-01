@@ -390,6 +390,7 @@ export type Database = {
           code: string
           created_at: string
           description: string | null
+          family_id: string | null
           id: string
           level: number
           name: string
@@ -405,6 +406,7 @@ export type Database = {
           code: string
           created_at?: string
           description?: string | null
+          family_id?: string | null
           id?: string
           level?: number
           name: string
@@ -419,6 +421,7 @@ export type Database = {
           code?: string
           created_at?: string
           description?: string | null
+          family_id?: string | null
           id?: string
           level?: number
           name?: string
@@ -430,6 +433,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "categories_family_id_organization_id_fkey"
+            columns: ["family_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "product_families"
+            referencedColumns: ["id", "organization_id"]
+          },
           {
             foreignKeyName: "categories_organization_id_fkey"
             columns: ["organization_id"]
@@ -566,6 +576,7 @@ export type Database = {
       }
       compliance_regulations: {
         Row: {
+          applies_by_default: boolean
           banned_terms: string[]
           check_type: Database["public"]["Enums"]["compliance_check"]
           code: string
@@ -584,6 +595,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          applies_by_default?: boolean
           banned_terms?: string[]
           check_type?: Database["public"]["Enums"]["compliance_check"]
           code: string
@@ -601,6 +613,7 @@ export type Database = {
           sort_order?: number
         }
         Update: {
+          applies_by_default?: boolean
           banned_terms?: string[]
           check_type?: Database["public"]["Enums"]["compliance_check"]
           code?: string
@@ -620,6 +633,53 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "compliance_regulations_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      family_attributes: {
+        Row: {
+          attribute_id: string
+          family_id: string
+          organization_id: string
+          required: boolean
+          sort_order: number
+        }
+        ComputedFields: never
+        Insert: {
+          attribute_id: string
+          family_id: string
+          organization_id: string
+          required?: boolean
+          sort_order?: number
+        }
+        Update: {
+          attribute_id?: string
+          family_id?: string
+          organization_id?: string
+          required?: boolean
+          sort_order?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "family_attributes_attribute_id_organization_id_fkey"
+            columns: ["attribute_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "attributes"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "family_attributes_family_id_organization_id_fkey"
+            columns: ["family_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "product_families"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "family_attributes_organization_id_fkey"
             columns: ["organization_id"]
             isOneToOne: false
             referencedRelation: "organizations"
@@ -1325,6 +1385,51 @@ export type Database = {
           },
         ]
       }
+      product_families: {
+        Row: {
+          code: string
+          created_at: string
+          description: string | null
+          id: string
+          name: string
+          organization_id: string
+          regulation_codes: string[]
+          updated_at: string
+          variant_axes: string[]
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          name: string
+          organization_id: string
+          regulation_codes?: string[]
+          updated_at?: string
+          variant_axes?: string[]
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          name?: string
+          organization_id?: string
+          regulation_codes?: string[]
+          updated_at?: string
+          variant_axes?: string[]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_families_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       product_history: {
         Row: {
           created_at: string
@@ -1383,6 +1488,7 @@ export type Database = {
           completeness_score: number
           created_at: string
           created_by: string | null
+          family_id: string | null
           id: string
           name: string
           organization_id: string
@@ -1397,6 +1503,7 @@ export type Database = {
           completeness_score?: number
           created_at?: string
           created_by?: string | null
+          family_id?: string | null
           id?: string
           name: string
           organization_id: string
@@ -1410,6 +1517,7 @@ export type Database = {
           completeness_score?: number
           created_at?: string
           created_by?: string | null
+          family_id?: string | null
           id?: string
           name?: string
           organization_id?: string
@@ -1424,6 +1532,13 @@ export type Database = {
             columns: ["category_id", "organization_id"]
             isOneToOne: false
             referencedRelation: "categories"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "products_family_id_organization_id_fkey"
+            columns: ["family_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "product_families"
             referencedColumns: ["id", "organization_id"]
           },
           {
@@ -2012,6 +2127,10 @@ export type Database = {
         Returns: undefined
       }
       compliance_overview: { Args: Record<PropertyKey, never>; Returns: Json }
+      create_family_from_template: {
+        Args: { p_code: string; p_name: string; p_template: string }
+        Returns: string
+      }
       create_invitation: {
         Args: { p_email: string; p_full_name: string; p_role: string }
         Returns: string
@@ -2029,6 +2148,13 @@ export type Database = {
       dam_stats: { Args: Record<PropertyKey, never>; Returns: Json }
       dashboard_metrics: { Args: Record<PropertyKey, never>; Returns: Json }
       delete_workflow: { Args: { p_workflow: string }; Returns: undefined }
+      family_usage: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          family_id: string
+          products: number
+        }[]
+      }
       import_assets: { Args: { p_mode?: string; p_rows: Json }; Returns: Json }
       import_attribute_options: {
         Args: { p_mode?: string; p_rows: Json }
@@ -2049,6 +2175,7 @@ export type Database = {
       is_platform_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       org_summary: { Args: Record<PropertyKey, never>; Returns: Json }
       platform_overview: { Args: Record<PropertyKey, never>; Returns: Json }
+      product_family: { Args: { p_product: string }; Returns: string }
       product_list: {
         Args: { p_locale?: string }
         Returns: {

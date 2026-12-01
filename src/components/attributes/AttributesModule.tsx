@@ -7,6 +7,7 @@ import { ModulePageHeader } from '@/components/layout/ModulePageHeader';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { AttributeFormModal } from '@/components/attributes/AttributeFormModal';
 import { AttributeViewModal } from '@/components/attributes/AttributeViewModal';
+import { AttributesNav } from '@/components/attributes/AttributesNav';
 import { AttributeTags, StatusBadge } from '@/components/attributes/AttributeBadges';
 import { exportAttributesCsv, normalizeTerm, type Attribute, type AttributeInput } from '@/lib/attributes';
 import { cn } from '@/lib/utils';
@@ -164,6 +165,7 @@ export function AttributesModule({ canWrite }: { canWrite: boolean }) {
             {canWrite && <button className="btn-primary" onClick={openCreate}>+ Nuevo atributo</button>}
           </>
         } />
+      <AttributesNav active="atributos" />
 
       <div className="stats-row">
         <div className="stat-chip"><div className="stat-chip-val" style={{ color: 'var(--accent)' }}>{filtered.length}</div><div className="stat-chip-lbl">Total atributos</div></div>

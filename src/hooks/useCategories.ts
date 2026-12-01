@@ -31,7 +31,7 @@ export function useCategories() {
   const load = useCallback(async () => {
     setError(null);
     const [cats, trs, counts] = await Promise.all([
-      supabase.from('categories').select('id, tree_id, parent_id, code, name, description, level, status, sort_order').eq('organization_id', orgId),
+      supabase.from('categories').select('id, tree_id, parent_id, code, name, description, level, status, sort_order, family_id').eq('organization_id', orgId),
       supabase.from('category_trees').select('id, name').eq('organization_id', orgId).order('created_at'),
       supabase.rpc('category_product_counts'),
     ]);

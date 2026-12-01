@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useCategories, type ImportRow } from '@/hooks/useCategories';
+import { useFamilyList } from '@/hooks/useFamilies';
 import { useToast } from '@/hooks/useToast';
 import { ModulePageHeader } from '@/components/layout/ModulePageHeader';
 import { Modal } from '@/components/ui/Modal';
@@ -25,6 +26,19 @@ export function CategoriesModule({ canWrite }: { canWrite: boolean }) {
     categories, trees, productCounts, loading, error,
     createCategory, updateCategory, deleteCategory, createTree, deleteTree, importRows,
   } = useCategories();
+  const families = useFamilyList();
+  /** Familia propia o heredada de la categoría superior más cercana. */
+  const familyOf = (c: Category): { name: string; inherited: boolean } | null => {
+    let cur: Category | undefined = c;
+    for (let i = 0; cur && i < 50; i++) {
+      if (cur.family_id) {
+        const name = families.find((f) => f.id === cur!.family_id)?.name;
+        return name ? { name, inherited: cur.id !== c.id } : null;
+      }
+      cur = categories.find((p) => p.id === cur!.parent_id);
+    }
+    return null;
+  };
 
   const [activeTree, setActiveTree] = useState<string>('');
   const [search, setSearch] = useState('');
@@ -297,6 +311,13 @@ export function CategoriesModule({ canWrite }: { canWrite: boolean }) {
                     ) : <span className="cat-toggle-spacer" />)}
                     {c.level > 1 && !kids ? '└ ' : ''}{c.name}
                     {kids > 0 && <span style={{ color: 'var(--text-muted)', fontSize: 11 }}> · {kids}</span>}
+                    {(() => {
+                      const fam = familyOf(c);
+                      return fam && (
+                        <span className="attr-tag" style={{ marginLeft: 6, fontSize: 10, opacity: fam.inherited ? 0.55 : 1 }}
+                          title={fam.inherited ? 'Familia heredada de la categoría superior' : 'Familia de producto'}>◆ {fam.name}</span>
+                      );
+                    })()}
                   </div>
                   <div><span className="cat-level-badge">N{c.level}</span></div>
                   <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{formatNumber(count(c.id))}</div>
@@ -314,7 +335,7 @@ export function CategoriesModule({ canWrite }: { canWrite: boolean }) {
         </div>
       )}
 
-      <CategoryFormModal open={formOpen} category={editing} categories={categories} trees={trees} activeTreeId={activeTree}
+      <CategoryFormModal families={families} open={formOpen} category={editing} categories={categories} trees={trees} activeTreeId={activeTree}
         onClose={() => setFormOpen(false)} onSave={handleSave} />
 
       <Modal open={Boolean(viewing)} onClose={() => setViewing(null)} width={560} borderColor="rgba(6,182,212,0.25)"

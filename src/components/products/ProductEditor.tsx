@@ -38,7 +38,8 @@ export function ProductEditor({
   const toast = useToast();
   const perms = usePermissions();
   const {
-    product, attributes, groups, values, compliance, regulations, history, assets, loading, error, save, setStatus,
+    product, attributes: allAttributes, groups, values, compliance, regulations: allRegulations, history, assets, familyCtx,
+    loading, error, save, setStatus,
     setMainAsset, unlinkAsset, linkAssets, searchAssets, uploadToProduct,
   } =
     useProductEditor(productId);
@@ -48,14 +49,14 @@ export function ProductEditor({
   const [locale, setLocale] = useState(primary);
   // Idiomas configurados que el usuario ha añadido a esta ficha (aún sin contenido)
   const [extraLocales, setExtraLocales] = useState<string[]>([]);
-  const [base, setBase] = useState<{ sku: string; name: string; category_id: string | null }>({ sku: '', name: '', category_id: null });
+  const [base, setBase] = useState<{ sku: string; name: string; category_id: string | null; family_id: string | null }>({ sku: '', name: '', category_id: null, family_id: null });
   const [changes, setChanges] = useState<Record<string, Json | null>>({});
   // Texto tal cual lo escribe el usuario (sin recortar) para que los espacios no se pierdan
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (product) setBase({ sku: product.sku, name: product.name, category_id: product.category_id });
+    if (product) setBase({ sku: product.sku, name: product.name, category_id: product.category_id, family_id: product.family_id });
     setChanges({});
     setDrafts({});
   }, [product]);
@@ -72,7 +73,46 @@ export function ProductEditor({
     return Array.from(new Set([primary, ...withContent, ...extraLocales]));
   }, [values, primary, extraLocales]);
 
-  const baseDirty = Boolean(product && (base.sku !== product.sku || base.name !== product.name || base.category_id !== product.category_id));
+  const baseDirty = Boolean(product && (base.sku !== product.sku || base.name !== product.name || base.category_id !== product.category_id || base.family_id !== product.family_id));
+
+  // ── Familia: la de la ficha o la de la categoría (o su superior más cercana) ──
+  const categoryFamilyId = useMemo(() => {
+    let id = base.category_id;
+    for (let i = 0; id && i < 50; i++) {
+      const c = familyCtx.categories.find((x) => x.id === id);
+      if (!c) break;
+      if (c.family_id) return c.family_id;
+      id = c.parent_id;
+    }
+    return null;
+  }, [base.category_id, familyCtx.categories]);
+  const family = familyCtx.families.find((f) => f.id === (base.family_id ?? categoryFamilyId)) ?? null;
+  const categoryFamilyName = familyCtx.families.find((f) => f.id === categoryFamilyId)?.name ?? null;
+
+  // Regulaciones que aplican: las generales y las sectoriales de la familia
+  const regulations = useMemo(
+    () => allRegulations.filter((r) => r.applies_by_default || Boolean(family?.regulation_codes.includes(r.code))),
+    [allRegulations, family],
+  );
+
+  // Con familia: solo sus atributos, los que piden sus regulaciones y los que ya tienen valor
+  const { attributes, outOfFamily } = useMemo(() => {
+    if (!family) return { attributes: allAttributes, outOfFamily: new Set<string>() };
+    const links = new Map(familyCtx.links.filter((l) => l.family_id === family.id).map((l) => [l.attribute_id, l]));
+    const regRequired = new Set(regulations.flatMap((r) => r.required_attributes));
+    const regAll = new Set(regulations.flatMap((r) => [...r.required_attributes, ...r.recommended_attributes]));
+    const withValue = new Set(Object.keys(values).map((k) => k.split('|')[0]));
+    const out = new Set<string>();
+    const list = allAttributes
+      .filter((a) => {
+        if (links.has(a.id) || regAll.has(a.code)) return true;
+        if (withValue.has(a.id)) { out.add(a.id); return true; }
+        return false;
+      })
+      .map((a) => ({ ...a, is_required: Boolean(links.get(a.id)?.required) || regRequired.has(a.code) }))
+      .sort((x, y) => (links.get(x.id)?.sort_order ?? 9999) - (links.get(y.id)?.sort_order ?? 9999));
+    return { attributes: list, outOfFamily: out };
+  }, [family, familyCtx.links, allAttributes, regulations, values]);
   const dirty = baseDirty || Object.keys(changes).length > 0;
 
   // Grupos con atributos activos (en el orden de los grupos), y "Sin grupo" al final
@@ -122,6 +162,7 @@ export function ProductEditor({
     if (base.sku !== product.sku) patch.sku = base.sku.trim();
     if (base.name !== product.name) patch.name = base.name.trim();
     if (base.category_id !== product.category_id) patch.category_id = base.category_id;
+    if (base.family_id !== product.family_id) patch.family_id = base.family_id;
     const err = await save(patch, changes);
     setSaving(false);
     if (err) return toast('No se han podido guardar los cambios', err, 'error');
@@ -195,6 +236,7 @@ export function ProductEditor({
           {a.is_required && <><span className="pf-req-star">★</span><span className="pf-req-badge">Obligatorio</span></>}
           {a.is_localizable && <span className="pf-loc-badge">{locale}</span>}
           {a.regulation && <span className="attr-tag attr-tag-reg" style={{ fontSize: 9, padding: '0 5px' }}>⚖ {a.regulation}</span>}
+          {outOfFamily.has(a.id) && <span className="attr-tag" style={{ fontSize: 9, padding: '0 5px' }} title="Tiene valor, pero no pertenece a la familia del producto">Fuera de la familia</span>}
           <span style={{ flex: 1 }} />
           <div className={cn('pf-dot', isFilled(a) ? 'full' : 'empty')} />
         </div>
@@ -305,6 +347,18 @@ export function ProductEditor({
                       <option key={c.id} value={c.id}>{c.tree_name ? `${c.tree_name} › ` : ''}{'  '.repeat(c.level - 1)}{c.name}</option>
                     ))}
                   </select>
+                </div>
+                <div className="pf-row">
+                  <div className="pf-label-row"><label className="pf-label" htmlFor="pe-family">Familia</label></div>
+                  <select className="mf-select" id="pe-family" disabled={!canWrite} value={base.family_id ?? ''}
+                    onChange={(e) => setBase((b) => ({ ...b, family_id: e.target.value || null }))}>
+                    <option value="">{categoryFamilyName ? `Según su categoría (${categoryFamilyName})` : '— Sin familia —'}</option>
+                    {familyCtx.families.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+                  </select>
+                  <div className="mf-hint" style={{ marginTop: 4 }}>
+                    {family ? `Se muestran los atributos de «${family.name}» y se aplican sus regulaciones.` : 'Sin familia: se muestran todos los atributos y solo las regulaciones generales.'}
+                    {' '}<a href="/atributos/familias" style={{ color: 'var(--accent)' }}>Gestionar familias</a>
+                  </div>
                 </div>
               </div>
 
