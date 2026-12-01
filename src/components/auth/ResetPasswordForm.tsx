@@ -18,7 +18,7 @@ export function ResetPasswordForm() {
     if (password.length < 8) return setError('La contraseña debe tener al menos 8 caracteres.');
     if (password !== confirm) return setError('Las contraseñas no coinciden.');
     setLoading(true);
-    const { error } = await createClient().auth.updateUser({ password });
+    const { error } = await createClient().auth.updateUser({ password, data: { must_change_password: false } });
     setLoading(false);
     if (error) return setError(authErrorMessage(error.message));
     router.replace('/dashboard');

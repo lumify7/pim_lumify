@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Modal } from '@/components/ui/Modal';
 import { useToast } from '@/hooks/useToast';
-import type { InviteResult, Role } from '@/hooks/useUsers';
+import type { InviteMethod, InviteResult, Role } from '@/hooks/useUsers';
 import { MODULES } from '@/lib/modules';
 import type { AccessLevel, Permissions } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
@@ -31,6 +31,23 @@ async function copy(text: string) {
   }
 }
 
+/** Contraseña temporal: se muestra una sola vez. */
+export function PasswordBox({ email, password }: { email: string; password: string }) {
+  const toast = useToast();
+  return (
+    <div style={{ padding: '10px 12px', borderRadius: 8, background: 'rgba(245,158,11,.08)', border: '1px solid rgba(245,158,11,.3)', marginTop: 12 }}>
+      <div style={{ fontSize: 12, color: 'var(--warning)', marginBottom: 8 }}>⚠ Cópiala ahora: no se volverá a mostrar.</div>
+      <div className="view-row"><span className="view-label">Acceso</span><span className="view-val">{typeof window !== 'undefined' ? `${window.location.origin}/login` : '/login'}</span></div>
+      <div className="view-row"><span className="view-label">Email</span><span className="view-val">{email}</span></div>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 6 }}>
+        <code style={{ flex: 1, fontFamily: 'var(--font-dm-mono)', fontSize: 15, letterSpacing: 1 }}>{password}</code>
+        <button className="mini-btn" onClick={async () => toast(await copy(password) ? 'Contraseña copiada' : 'Cópiala manualmente', '')}>Copiar</button>
+      </div>
+      <div className="mf-hint" style={{ marginTop: 6 }}>Al entrar por primera vez se le pedirá que elija su propia contraseña. Envíale el email y la contraseña por canales distintos si es posible.</div>
+    </div>
+  );
+}
+
 /** Enlace de invitación/acceso para compartir a mano. */
 export function LinkBox({ link }: { link: string }) {
   const toast = useToast();
@@ -52,12 +69,12 @@ export function InviteModal({
   open: boolean;
   roles: Role[];
   onClose: () => void;
-  onInvite: (input: { email: string; full_name: string; role_id: string; send_email: boolean }) => Promise<InviteResult>;
+  onInvite: (input: { email: string; full_name: string; role_id: string; method: InviteMethod }) => Promise<InviteResult>;
 }) {
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
   const [roleId, setRoleId] = useState('');
-  const [method, setMethod] = useState<'link' | 'email'>('link');
+  const [method, setMethod] = useState<InviteMethod>('link');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<InviteResult | null>(null);
@@ -77,7 +94,7 @@ export function InviteModal({
     if (!roleId) return setError('Elige un rol.');
     setBusy(true);
     setError(null);
-    const res = await onInvite({ email: email.trim(), full_name: name.trim(), role_id: roleId, send_email: method === 'email' });
+    const res = await onInvite({ email: email.trim(), full_name: name.trim(), role_id: roleId, method });
     setBusy(false);
     if (!res.ok) return setError(res.error ?? 'No se ha podido invitar');
     setResult(res);
@@ -93,7 +110,7 @@ export function InviteModal({
           {result ? <button className="btn-primary" onClick={onClose}>Hecho</button> : (
             <>
               <button className="btn-secondary" onClick={onClose} disabled={busy}>Cancelar</button>
-              <button className="btn-primary" onClick={submit} disabled={busy}>{busy ? 'Invitando…' : method === 'email' ? '✉ Enviar invitación' : '🔗 Crear enlace'}</button>
+              <button className="btn-primary" onClick={submit} disabled={busy}>{busy ? 'Creando…' : method === 'email' ? '✉ Enviar invitación' : method === 'password' ? '🔑 Crear acceso' : '🔗 Crear enlace'}</button>
             </>
           )}
         </>
@@ -101,7 +118,7 @@ export function InviteModal({
       {result ? (
         result.sent ? (
           <div style={{ fontSize: 13 }}>✓ Invitación enviada a <strong>{email}</strong>. Aparecerá como «Invitación pendiente» hasta que entre.</div>
-        ) : <LinkBox link={result.link!} />
+        ) : result.password ? <PasswordBox email={email.trim().toLowerCase()} password={result.password} /> : <LinkBox link={result.link!} />
       ) : (
         <>
           <div className="modal-grid-2">
@@ -130,6 +147,10 @@ export function InviteModal({
             <div role="button" tabIndex={0} className={cn('ie-cat-card', method === 'email' && 'selected')} onClick={() => setMethod('email')} onKeyDown={(e) => e.key === 'Enter' && setMethod('email')}>
               <div className="ie-cat-card-name">✉ Enviar por email</div>
               <div className="ie-cat-card-meta">Desde Supabase. Sin SMTP propio: ~2 emails/hora.</div>
+            </div>
+            <div role="button" tabIndex={0} className={cn('ie-cat-card', method === 'password' && 'selected')} onClick={() => setMethod('password')} onKeyDown={(e) => e.key === 'Enter' && setMethod('password')}>
+              <div className="ie-cat-card-name">🔑 Contraseña temporal</div>
+              <div className="ie-cat-card-meta">Sin enlaces. La cambia al entrar por primera vez.</div>
             </div>
           </div>
         </>

@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { ModulePageHeader } from '@/components/layout/ModulePageHeader';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Modal } from '@/components/ui/Modal';
-import { InviteModal, LinkBox, RoleFormModal, permissionSummary } from '@/components/users/UserModals';
+import { InviteModal, LinkBox, PasswordBox, RoleFormModal, permissionSummary } from '@/components/users/UserModals';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { useToast } from '@/hooks/useToast';
 import { useUsers, type OrgUser, type Role } from '@/hooks/useUsers';
@@ -32,7 +32,7 @@ export function UsersModule({ canWrite }: { canWrite: boolean }) {
   const [inviteOpen, setInviteOpen] = useState(false);
   const [editingRole, setEditingRole] = useState<{ role: Role | null } | null>(null);
   const [confirm, setConfirm] = useState<{ kind: 'user'; item: OrgUser } | { kind: 'role'; item: Role } | null>(null);
-  const [linkFor, setLinkFor] = useState<{ email: string; link: string } | null>(null);
+  const [linkFor, setLinkFor] = useState<{ email: string; link?: string; password?: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
   const roleOf = (id: string) => u.roles.find((r) => r.id === id);
@@ -58,6 +58,15 @@ export function UsersModule({ canWrite }: { canWrite: boolean }) {
     if (!res.ok) return toast('No se ha podido reenviar', res.error ?? '', 'error');
     if (res.link) setLinkFor({ email: user.email, link: res.link });
     else toast('Email enviado', `Se ha enviado un enlace de acceso a ${user.email}.`);
+  }
+
+  async function tempPassword(user: OrgUser) {
+    if (!window.confirm(`¿Generar una contraseña temporal para ${user.email}? Su contraseña actual dejará de funcionar.`)) return;
+    setBusy(user.id);
+    const res = await u.tempPassword(user.id);
+    setBusy(null);
+    if (!res.ok || !res.password) return toast('No se ha podido generar', res.error ?? '', 'error');
+    setLinkFor({ email: user.email, password: res.password });
   }
 
   function exportUsers() {
@@ -148,6 +157,9 @@ export function UsersModule({ canWrite }: { canWrite: boolean }) {
                         <button className="mini-btn" disabled={busy === x.id} onClick={() => resend(x, true)} title="Enviar un nuevo enlace por email">✉</button>
                       </>
                     )}
+                    {canWrite && !isMe && x.status !== 'inactive' && (
+                      <button className="mini-btn" disabled={busy === x.id} onClick={() => tempPassword(x)} title="Generar una contraseña temporal (no depende de los emails de Supabase)">🔑</button>
+                    )}
                     {canWrite && !isMe && x.status === 'active' && (
                       <button className="mini-btn" disabled={busy === x.id} onClick={() => run(x.id, () => u.updateUser(x.id, { status: 'inactive' }), 'Usuario desactivado')}>Desactivar</button>
                     )}
@@ -207,9 +219,9 @@ export function UsersModule({ canWrite }: { canWrite: boolean }) {
           return err;
         }} />
 
-      <Modal open={Boolean(linkFor)} onClose={() => setLinkFor(null)} title="Nuevo enlace de acceso" subtitle={linkFor?.email}
+      <Modal open={Boolean(linkFor)} onClose={() => setLinkFor(null)} title={linkFor?.password ? 'Contraseña temporal' : 'Nuevo enlace de acceso'} subtitle={linkFor?.email}
         footer={<button className="btn-primary" onClick={() => setLinkFor(null)}>Hecho</button>}>
-        {linkFor && <LinkBox link={linkFor.link} />}
+        {linkFor?.password ? <PasswordBox email={linkFor.email} password={linkFor.password} /> : linkFor?.link ? <LinkBox link={linkFor.link} /> : null}
       </Modal>
 
       <ConfirmDialog open={Boolean(confirm)}

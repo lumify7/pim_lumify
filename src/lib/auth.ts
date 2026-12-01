@@ -12,6 +12,8 @@ export type CurrentUser = {
   role: { id: string; name: string; permissions: Permissions };
   organization: { id: string; name: string; slug: string; locales: string[] };
   isPlatformAdmin: boolean;
+  /** Entró con una contraseña temporal: debe cambiarla antes de usar la app. */
+  mustChangePassword: boolean;
   /** Superadmin en modo supervisión: `organization` es la empresa supervisada. */
   supervising: { id: string; name: string; status: string; ownOrganization: string } | null;
 };
@@ -76,6 +78,7 @@ export const getSession = cache(async (): Promise<SessionState> => {
       organization,
       isPlatformAdmin,
       supervising,
+      mustChangePassword: user.user_metadata?.must_change_password === true,
     },
   };
 });
@@ -85,5 +88,6 @@ export async function requireUser(): Promise<CurrentUser> {
   const session = await getSession();
   if (session.status === 'anonymous') redirect('/login');
   if (session.status === 'blocked') redirect('/cuenta-bloqueada');
+  if (session.user.mustChangePassword) redirect('/restablecer?temporal=1');
   return session.user;
 }

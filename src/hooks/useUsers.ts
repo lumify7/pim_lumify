@@ -12,7 +12,8 @@ export type OrgUser = {
   locales: string[]; last_access_at: string | null; created_at: string;
 };
 export type Role = { id: string; name: string; description: string | null; permissions: Permissions; is_system: boolean };
-export type InviteResult = { ok: boolean; sent?: boolean; link?: string; error?: string };
+export type InviteResult = { ok: boolean; sent?: boolean; link?: string; password?: string; error?: string };
+export type InviteMethod = 'link' | 'email' | 'password';
 
 export function friendlyUserError(e: { code?: string; message: string }) {
   if (e.code === '23505') return /reservado/.test(e.message) ? e.message : 'Ya existe un rol con ese nombre.';
@@ -71,7 +72,8 @@ export function useUsers() {
     return data as InviteResult;
   }
 
-  const invite = (input: { email: string; full_name: string; role_id: string; send_email: boolean }) => callAdmin({ action: 'invite', ...input });
+  const invite = (input: { email: string; full_name: string; role_id: string; method: InviteMethod }) => callAdmin({ action: 'invite', ...input });
+  const tempPassword = (userId: string) => callAdmin({ action: 'temp_password', user_id: userId });
   const resend = (userId: string, sendEmail: boolean) => callAdmin({ action: 'resend', user_id: userId, send_email: sendEmail });
   const removeUser = (userId: string) => callAdmin({ action: 'delete', user_id: userId });
 
@@ -92,5 +94,5 @@ export function useUsers() {
     return null;
   }
 
-  return { users, roles, loading, error, reload: load, updateUser, invite, resend, removeUser, saveRole, deleteRole };
+  return { users, roles, loading, error, reload: load, updateUser, invite, resend, tempPassword, removeUser, saveRole, deleteRole };
 }

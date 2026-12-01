@@ -30,7 +30,7 @@ export function ProfileForm() {
     if (password.length < 8) return toast('Contraseña demasiado corta', 'Usa al menos 8 caracteres.', 'error');
     if (password !== password2) return toast('Las contraseñas no coinciden', '', 'error');
     setBusy('pass');
-    const { error } = await createClient().auth.updateUser({ password });
+    const { error } = await createClient().auth.updateUser({ password, data: { must_change_password: false } });
     setBusy(null);
     if (error) return toast('No se ha podido cambiar', authErrorMessage(error.message), 'error');
     setPassword('');
