@@ -12,6 +12,8 @@ export type CurrentUser = {
   role: { id: string; name: string; permissions: Permissions };
   organization: { id: string; name: string; slug: string; locales: string[] };
   isPlatformAdmin: boolean;
+  /** Superadmin en modo supervisión: `organization` es la empresa supervisada. */
+  supervising: { id: string; name: string; status: string; ownOrganization: string } | null;
 };
 
 export type SessionState =
@@ -43,6 +45,22 @@ export const getSession = cache(async (): Promise<SessionState> => {
     return { status: 'blocked', email: user.email ?? '', isPlatformAdmin };
   }
 
+  // Modo supervisión del superadmin: toda la app trabaja con la empresa supervisada
+  let organization = {
+    id: profile.organization.id, name: profile.organization.name,
+    slug: profile.organization.slug, locales: profile.organization.locales,
+  };
+  let supervising: CurrentUser['supervising'] = null;
+  if (isPlatformAdmin) {
+    const { data: sup } = await supabase.from('admin_supervision')
+      .select('organization:organizations(id, name, slug, locales, status)').eq('admin_id', user.id).maybeSingle();
+    const org = sup?.organization as { id: string; name: string; slug: string; locales: string[]; status: string } | null | undefined;
+    if (org) {
+      supervising = { id: org.id, name: org.name, status: org.status, ownOrganization: profile.organization.name };
+      organization = { id: org.id, name: org.name, slug: org.slug, locales: org.locales };
+    }
+  }
+
   return {
     status: 'ok',
     user: {
@@ -55,13 +73,9 @@ export const getSession = cache(async (): Promise<SessionState> => {
         name: profile.role.name,
         permissions: (profile.role.permissions ?? {}) as Permissions,
       },
-      organization: {
-        id: profile.organization.id,
-        name: profile.organization.name,
-        slug: profile.organization.slug,
-        locales: profile.organization.locales,
-      },
+      organization,
       isPlatformAdmin,
+      supervising,
     },
   };
 });

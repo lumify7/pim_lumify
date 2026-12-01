@@ -111,7 +111,7 @@ export function useImportExport() {
 
   // ─── Perfiles ──────────────────────────────────────────────────────
   async function saveProfile(input: ProfileInput, id?: string): Promise<string | null> {
-    const row = { ...input, config: input.config as Json };
+    const row = { ...input, config: input.config as NonNullable<Json> };
     const { error } = id
       ? await supabase.from('io_profiles').update(row).eq('id', id)
       : await supabase.from('io_profiles').insert({ ...row, organization_id: orgId, created_by: user.id });
@@ -123,7 +123,7 @@ export function useImportExport() {
   async function createProfiles(list: ProfileInput[]): Promise<string | null> {
     const existing = new Set(profiles.map((p) => p.name.toLowerCase()));
     const rows = list.filter((p) => !existing.has(p.name.toLowerCase()))
-      .map((p) => ({ ...p, config: p.config as Json, organization_id: orgId, created_by: user.id }));
+      .map((p) => ({ ...p, config: p.config as NonNullable<Json>, organization_id: orgId, created_by: user.id }));
     if (!rows.length) return null;
     const { error } = await supabase.from('io_profiles').insert(rows);
     if (error) return friendly(error);
@@ -217,7 +217,8 @@ export function useImportExport() {
     type: IoLog['type']; entity: IoEntity; profile_id: string | null; file_name: string; status: IoLog['status'];
     rows_processed: number; rows_ok: number; rows_error: number; errors?: Json;
   }) {
-    await supabase.from('import_export_logs').insert({ organization_id: orgId, created_by: user.id, errors: entry.errors ?? [], ...entry });
+    const { errors, ...rest } = entry;
+    await supabase.from('import_export_logs').insert({ ...rest, organization_id: orgId, created_by: user.id, errors: errors ?? [] });
     await loadLogs();
   }
 
@@ -225,7 +226,7 @@ export function useImportExport() {
   async function importRows(profile: IoProfile, rows: ImportPayload[], onProgress: (done: number) => void) {
     const results: ImportResult[] = [];
     for (const batch of chunk(rows, BATCH)) {
-      const { data, error } = await supabase.rpc(RPC[profile.entity], { p_rows: batch as unknown as Json, p_mode: profile.mode });
+      const { data, error } = await supabase.rpc(RPC[profile.entity], { p_rows: batch as unknown as NonNullable<Json>, p_mode: profile.mode });
       if (error) {
         batch.forEach((r) => results.push({ line: r.line, key: '', result: 'error', message: error.message }));
       } else {

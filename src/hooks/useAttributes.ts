@@ -136,4 +136,4 @@ export function useAttributes() {
   };
 }
 
-type Database_Json = import('@/lib/types/database').Json;
+type Database_Json = NonNullable<import('@/lib/types/database').Json>;

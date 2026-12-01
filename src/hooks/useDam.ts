@@ -93,10 +93,10 @@ export function useDam() {
 
   /** Guarda datos, metadatos, canales y productos vinculados. Devuelve null o el error. */
   async function updateAsset(asset: Asset, patch: AssetPatch): Promise<string | null> {
-    const row: { file_name?: string; alt_text?: string | null; metadata?: Json } = {};
+    const row: { file_name?: string; alt_text?: string | null; metadata?: NonNullable<Json> } = {};
     if (patch.file_name !== undefined) row.file_name = patch.file_name;
     if (patch.alt_text !== undefined) row.alt_text = patch.alt_text;
-    if (patch.metadata !== undefined) row.metadata = patch.metadata as Json;
+    if (patch.metadata !== undefined) row.metadata = patch.metadata as NonNullable<Json>;
     if (Object.keys(row).length) {
       const { error } = await supabase.from('assets').update(row).eq('id', asset.id);
       if (error) return friendly(error);

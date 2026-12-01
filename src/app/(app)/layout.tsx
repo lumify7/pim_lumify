@@ -2,6 +2,7 @@ import { requireUser } from '@/lib/auth';
 import { CurrentUserProvider } from '@/components/layout/CurrentUserProvider';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { Topbar } from '@/components/layout/Topbar';
+import { SupervisionBanner } from '@/components/admin/SupervisionBanner';
 import { ToastProvider } from '@/components/ui/Toast';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -13,6 +14,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <div className="app-shell">
         <Sidebar />
         <div className="main-wrap">
+          <SupervisionBanner />
           <Topbar />
           <main className="content">{children}</main>
         </div>

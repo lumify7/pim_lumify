@@ -57,7 +57,7 @@ export function CompanySettings({ canWrite }: { canWrite: boolean }) {
     if (!name.trim()) return toast('Falta el nombre', 'La empresa debe tener un nombre.', 'error');
     setBusy(true);
     const { error } = await supabase.from('organizations')
-      .update({ name: name.trim(), settings: settings as Json }).eq('id', user.organization.id);
+      .update({ name: name.trim(), settings: settings as NonNullable<Json> }).eq('id', user.organization.id);
     setBusy(false);
     if (error) return toast('No se ha podido guardar', error.code === '42501' ? 'No tienes permiso para cambiar la configuración.' : error.message, 'error');
     setSaved({ name: name.trim(), settings });

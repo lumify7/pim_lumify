@@ -76,7 +76,7 @@ export function useUsers() {
   const removeUser = (userId: string) => callAdmin({ action: 'delete', user_id: userId });
 
   async function saveRole(input: { name: string; description: string | null; permissions: Permissions }, id?: string) {
-    const row = { ...input, permissions: input.permissions as unknown as Json };
+    const row = { ...input, permissions: input.permissions as unknown as NonNullable<Json> };
     const { error } = id
       ? await supabase.from('roles').update(row).eq('id', id)
       : await supabase.from('roles').insert({ ...row, organization_id: orgId, is_system: false });

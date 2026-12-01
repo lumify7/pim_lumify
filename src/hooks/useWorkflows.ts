@@ -70,7 +70,7 @@ export function useWorkflows(productId?: string) {
   }, [load]);
 
   async function saveTemplate(input: TemplateInput, id?: string) {
-    const row = { ...input, stages: input.stages.map(cleanStage) as unknown as Json };
+    const row = { ...input, stages: input.stages.map(cleanStage) as unknown as NonNullable<Json> };
     const { error } = id
       ? await supabase.from('workflow_templates').update(row).eq('id', id)
       : await supabase.from('workflow_templates').insert({ ...row, organization_id: orgId, created_by: user.id });

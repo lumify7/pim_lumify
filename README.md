@@ -54,6 +54,7 @@ Las migraciones están en `supabase/migrations/` y se aplican en orden:
 | `…0017_channel_connectors.sql` | Conectores Shopify / WooCommerce / PrestaShop: cola de sincronización y funciones solo para el servidor |
 | `…0018_workflows_module.sql` | Workflows: plantillas con etapas, acciones con reglas y permisos, inicio automático |
 | `…0019_users_roles.sql` | Usuarios y roles: roles personalizados, invitaciones, protección «siempre un administrador», perfil y resumen |
+| `…0020_platform_admin.sql` | Panel de plataforma: modo supervisión, métricas globales, acciones de superadmin y auditoría |
 
 Para aplicarlas con la CLI de Supabase:
 
@@ -148,6 +149,16 @@ supabase functions deploy user-admin
 - **Copiar enlace**: genera un enlace de un solo uso que se envía por cualquier medio (sin límite de emails).
 - **Enviar por email**: usa el correo de Supabase; sin SMTP propio el límite es de unos 2 emails por hora.
 - En Supabase → Authentication → URL Configuration, añade a *Redirect URLs* `http://localhost:3000/**` y tu dominio de producción (`https://tu-dominio/**`).
+
+## Panel de plataforma (superadmin)
+
+Solo visible para los usuarios de `platform_admins` (★ en el menú):
+
+- **Empresas**: plan, estado de la suscripción, uso (usuarios, productos, almacenamiento), última actividad.
+- **Entrar en su espacio**: modo supervisión; toda la app trabaja con esa empresa y aparece un aviso para salir. Cada entrada y salida queda en la auditoría.
+- **Ficha de empresa**: cambiar plan/estado/fechas, suspender o reactivar (con motivo), usuarios, facturas (registrar, marcar pagada, anular) y auditoría.
+- **Planes**: precio, periodicidad, límites, días de prueba, plan por defecto e ID de precio de Stripe.
+- Cualquier cambio en planes, suscripciones y facturas se registra automáticamente.
 
 ## Despliegue en Vercel
 

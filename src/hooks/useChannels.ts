@@ -54,7 +54,7 @@ export function useChannels() {
   async function saveChannel(input: ChannelInput, id: string | null, credentials?: { apiKey: string; apiSecret: string }) {
     const row = {
       ...input,
-      settings: input.settings as unknown as Json,
+      settings: input.settings as unknown as NonNullable<Json>,
       connector: input.connector?.trim() || null,
       endpoint_url: input.endpoint_url?.trim() || null,
       description: input.description?.trim() || null,
