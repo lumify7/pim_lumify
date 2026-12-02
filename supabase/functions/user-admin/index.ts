@@ -95,6 +95,8 @@ Deno.serve(async (req) => {
         const { error } = await admin.auth.admin.createUser({
           email, password, email_confirm: true,
           user_metadata: { full_name: fullName, must_change_password: true },
+          // Marca de invitación: solo así el trigger lo une a la empresa (el usuario no puede escribir app_metadata)
+          app_metadata: { lumify_invite: true },
         });
         if (error) return json({ error: friendly(error.message) }, 400);
         return json({ ok: true, sent: false, password });

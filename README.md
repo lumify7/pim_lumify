@@ -61,6 +61,7 @@ Las migraciones están en `supabase/migrations/` y se aplican en orden:
 | `…0027_compliance_override.sql` · `…0028_override_variants.sql` | Publicación forzada sin compliance (permiso `forzar_compliance`, PIM Manager por defecto), con motivo y registro |
 | `…0029_public_plans.sql` | Planes visibles en la web pública de precios (sin datos de Stripe) |
 | `…0030_plans_catalog.sql` | Catálogo de planes: Starter (mensual y anual, Stripe), Growth y Business a medida, límite de assets |
+| `…0031_signup_invitation_guard.sql` | El registro público siempre crea una empresa nueva; solo los usuarios creados al invitar (enlace, email o contraseña temporal) se unen a una empresa existente |
 | `…0026_variants_channels.sql` | Variantes en canales (padre con variantes), feed por variante, mapping, import con sku_padre/familia_codigo, ejes de variante del padre |
 | `…0025_product_variants.sql` | Productos padre y variantes: herencia de valores y familia, creación masiva de variantes, PDP agrupado |
 | `…0024_product_families.sql` | Familias de producto: atributos y obligatorios por familia, regulaciones sectoriales, herencia por categoría, plantillas |
