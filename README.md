@@ -173,10 +173,12 @@ Solo visible para los usuarios de `platform_admins` (★ en el menú):
 
 ## Despliegue en Vercel
 
-1. Importa el repositorio en Vercel (framework: Next.js; no hace falta cambiar comandos).
-2. Añade las variables de entorno de la tabla anterior en **Settings → Environment Variables**.
-3. En Supabase → Authentication → URL Configuration, añade la URL de Vercel como Site URL y `https://TU-APP.vercel.app/auth/callback` en Redirect URLs.
-4. Despliega.
+Producción: **https://pim.lumify.es** (proyecto `pim-lumify` en Vercel, enlazado a este repositorio; cada push a `main` se despliega automáticamente).
+
+1. Proyecto de Vercel ligado al repositorio (framework: Next.js; no hace falta cambiar comandos).
+2. Variables en **Settings → Environment Variables**: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` y `NEXT_PUBLIC_SITE_URL`. `SUPABASE_SERVICE_ROLE_KEY` solo hace falta si se usa `src/lib/supabase/admin.ts` (hoy no se usa); si se añade, como variable *Sensitive*.
+3. Dominio `pim.lumify.es`: añadido en Vercel → Domains. Los DNS de lumify.es están en Netlify: registro **CNAME** `pim` → `cname.vercel-dns.com`.
+4. Supabase → Authentication → URL Configuration: Site URL `https://pim.lumify.es` y en Redirect URLs `https://pim.lumify.es/**` (y `http://localhost:3000/**` para desarrollo).
 
 ## Estructura
 
