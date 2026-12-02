@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ModulePageHeader } from '@/components/layout/ModulePageHeader';
 import { Modal } from '@/components/ui/Modal';
@@ -51,6 +52,10 @@ export function CompanyDetail({ orgId }: { orgId: string }) {
   const [invForm, setInvForm] = useState({ number: '', amount: '', status: 'open', issued: '', due: '' });
   const [suspendOpen, setSuspendOpen] = useState(false);
   const [reason, setReason] = useState('');
+  const router = useRouter();
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [confirmName, setConfirmName] = useState('');
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const [ov, s, p, m, inv, au] = await Promise.all([
@@ -101,6 +106,28 @@ export function CompanyDetail({ orgId }: { orgId: string }) {
     if (error) return toast('No se ha podido cambiar el estado', error.message, 'error');
     toast(status === 'suspended' ? 'Empresa suspendida' : 'Empresa reactivada', status === 'suspended' ? 'Sus usuarios ya no pueden entrar.' : 'Sus usuarios vuelven a tener acceso.');
     load();
+  }
+
+  /** Borra la empresa con todos sus datos, archivos y cuentas de acceso (Edge Function org-admin). */
+  async function deleteOrg() {
+    setBusy(true);
+    setDeleteError(null);
+    const { data, error } = await supabase.functions.invoke('org-admin', {
+      body: { action: 'delete', organization_id: orgId, confirm_name: confirmName },
+    });
+    if (error) {
+      let msg = error.message;
+      try {
+        const b = await (error as { context?: Response }).context?.json();
+        if (b?.error) msg = b.error;
+      } catch { /* sin cuerpo */ }
+      setBusy(false);
+      return setDeleteError(msg);
+    }
+    const r = data as { name: string; users: number; products: number; files: number; users_failed: number };
+    toast('Empresa eliminada', `${r.name}: ${r.users} usuario(s), ${formatNumber(r.products)} producto(s) y ${formatNumber(r.files)} archivo(s) borrados.`
+      + (r.users_failed ? ` ${r.users_failed} cuenta(s) de acceso no se han podido borrar.` : ''), r.users_failed ? 'error' : undefined);
+    router.push('/admin');
   }
 
   async function saveSub() {
@@ -156,6 +183,8 @@ export function CompanyDetail({ orgId }: { orgId: string }) {
               ? <button className="btn-secondary" style={{ color: 'var(--danger)' }} disabled={busy} onClick={() => setSuspendOpen(true)}>Suspender</button>
               : <button className="btn-secondary" disabled={busy} onClick={() => setStatus('active')}>Reactivar</button>}
             <button className="btn-primary" disabled={busy} onClick={enter}>👁 Entrar en su espacio</button>
+            <button className="btn-secondary" style={{ color: 'var(--danger)' }} disabled={busy}
+              onClick={() => { setConfirmName(''); setDeleteError(null); setDeleteOpen(true); }}>🗑 Eliminar empresa</button>
           </>
         } />
 
@@ -254,6 +283,28 @@ export function CompanyDetail({ orgId }: { orgId: string }) {
         }>
         <div className="mf-group"><label className="mf-label" htmlFor="sp-reason">Motivo (queda en la auditoría)</label>
           <input className="mf-input" id="sp-reason" autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Ej.: impago" /></div>
+      </Modal>
+
+      <Modal open={deleteOpen} onClose={() => !busy && setDeleteOpen(false)} title={`Eliminar ${org.name}`}
+        subtitle="Se borra para siempre. No se puede deshacer."
+        footer={
+          <>
+            {deleteError && <span className="mf-error" style={{ marginRight: 'auto' }}>{deleteError}</span>}
+            <button className="btn-secondary" onClick={() => setDeleteOpen(false)} disabled={busy}>Cancelar</button>
+            <button className="btn-danger" onClick={deleteOrg} disabled={busy || confirmName.trim() !== org.name}>
+              {busy ? 'Eliminando…' : 'Eliminar para siempre'}
+            </button>
+          </>
+        }>
+        <div style={{ padding: '10px 14px', borderRadius: 8, background: 'var(--danger-soft)', border: '1px solid rgba(239,68,68,0.3)', fontSize: 13, lineHeight: 1.6, marginBottom: 14 }}>
+          Se eliminarán <strong>todos sus datos</strong>: {formatNumber(org.users)} usuario(s) y sus cuentas de acceso, {formatNumber(org.products)} producto(s),
+          los archivos del DAM ({formatBytes(org.storage_bytes)}), categorías, atributos, canales, workflows, suscripción y facturas.
+          {org.subscription_status && ['active', 'past_due'].includes(org.subscription_status) && sub?.stripe_customer_id
+            ? <><br />⚠ Tiene una suscripción en Stripe: cancélala antes de eliminarla.</> : null}
+        </div>
+        <div className="mf-group"><label className="mf-label" htmlFor="del-name">Para confirmar, escribe el nombre de la empresa: <strong>{org.name}</strong></label>
+          <input className="mf-input" id="del-name" autoComplete="off" value={confirmName} onChange={(e) => setConfirmName(e.target.value)} placeholder={org.name} /></div>
+        <span className="mf-hint">Queda registrado en la auditoría de la plataforma.</span>
       </Modal>
 
       <Modal open={invoiceOpen} onClose={() => !busy && setInvoiceOpen(false)} title="Registrar factura" subtitle="Para cobros fuera de Stripe (transferencia, acuerdos…)"

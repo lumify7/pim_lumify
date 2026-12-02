@@ -62,6 +62,7 @@ Las migraciones están en `supabase/migrations/` y se aplican en orden:
 | `…0029_public_plans.sql` | Planes visibles en la web pública de precios (sin datos de Stripe) |
 | `…0030_plans_catalog.sql` | Catálogo de planes: Starter (mensual y anual, Stripe), Growth y Business a medida, límite de assets |
 | `…0031_signup_invitation_guard.sql` | El registro público siempre crea una empresa nueva; solo los usuarios creados al invitar (enlace, email o contraseña temporal) se unen a una empresa existente |
+| `…0032_delete_organization.sql` | Eliminar una empresa por completo desde el Panel de plataforma (con confirmación por nombre y auditoría) |
 | `…0026_variants_channels.sql` | Variantes en canales (padre con variantes), feed por variante, mapping, import con sku_padre/familia_codigo, ejes de variante del padre |
 | `…0025_product_variants.sql` | Productos padre y variantes: herencia de valores y familia, creación masiva de variantes, PDP agrupado |
 | `…0024_product_families.sql` | Familias de producto: atributos y obligatorios por familia, regulaciones sectoriales, herencia por categoría, plantillas |
@@ -158,6 +159,7 @@ La Edge Function `supabase/functions/user-admin` invita, reenvía y elimina usua
 
 ```bash
 supabase functions deploy user-admin
+supabase functions deploy org-admin
 ```
 
 - **Copiar enlace**: genera un enlace de un solo uso que se envía por cualquier medio (sin límite de emails).
@@ -171,6 +173,7 @@ Solo visible para los usuarios de `platform_admins` (★ en el menú):
 - **Empresas**: plan, estado de la suscripción, uso (usuarios, productos, almacenamiento), última actividad.
 - **Entrar en su espacio**: modo supervisión; toda la app trabaja con esa empresa y aparece un aviso para salir. Cada entrada y salida queda en la auditoría.
 - **Ficha de empresa**: cambiar plan/estado/fechas, suspender o reactivar (con motivo), usuarios, facturas (registrar, marcar pagada, anular) y auditoría.
+- **Eliminar empresa** (ficha de empresa → «🗑 Eliminar empresa»): escribe el nombre exacto para confirmar. La Edge Function `org-admin` borra sus archivos del Storage, la empresa con todos sus datos y las cuentas de acceso de sus usuarios. No permite eliminar tu propia empresa, una con administradores de la plataforma ni una con suscripción de pago activa en Stripe. Queda en la auditoría.
 - **Planes**: precio, periodicidad, límites, días de prueba, plan por defecto e ID de precio de Stripe.
 - Cualquier cambio en planes, suscripciones y facturas se registra automáticamente.
 

@@ -22,6 +22,7 @@ export const AUDIT_LABEL: Record<string, string> = {
   'invoices.insert': 'Registró una factura', 'invoices.update': 'Modificó una factura', 'invoices.delete': 'Eliminó una factura',
   ticket_status: 'Cambió el estado de un ticket',
   'plans.insert': 'Creó un plan', 'plans.update': 'Modificó un plan', 'plans.delete': 'Eliminó un plan',
+  'organization.delete': 'Eliminó la empresa',
 };
 
 export function formatMoney(cents: number | null | undefined, currency = 'EUR') {
