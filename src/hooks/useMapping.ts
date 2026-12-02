@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import type { Json } from '@/lib/types/database';
 import { orgLocales } from '@/lib/locales';
+import { optionLabel, type AttributeOption } from '@/lib/attributes';
 import { BASE_FIELDS, evaluateProduct, type MappingProduct, type ProductReadiness, type Rule, type TargetField, type TemplateId } from '@/lib/mapping';
 import type { Value } from '@/lib/formulas';
 
@@ -69,6 +70,7 @@ export function useMapping() {
     ];
     for (const a of attributes) {
       out.push({ code: a.code, label: a.name });
+      if (a.type === 'select' || a.type === 'multiselect') out.push({ code: `${a.code}_codigo`, label: `${a.name} (código interno)` });
       if (a.localizable) locales.slice(1).forEach((l) => out.push({ code: `${a.code}@${l}`, label: `${a.name} (${l})` }));
     }
     return out;
@@ -128,11 +130,23 @@ export function useMapping() {
     const selected = rows.filter((p) => !(p.kind === 'parent' && parentsWithKids.has(p.id)));
 
     const catById = new Map(categories.map((c) => [c.id, c]));
-    const attrById = new Map<string, { code: string; localizable: boolean; level: string }>();
+    const attrById = new Map<string, { code: string; localizable: boolean; level: string; options: AttributeOption[] | null }>();
     {
-      const { data } = await supabase.from('attributes').select('id, code, is_localizable, level').eq('organization_id', orgId);
-      (data ?? []).forEach((a) => attrById.set(a.id, { code: a.code, localizable: a.is_localizable, level: a.level }));
+      const { data } = await supabase.from('attributes').select('id, code, is_localizable, level, type, options').eq('organization_id', orgId);
+      (data ?? []).forEach((a) => attrById.set(a.id, {
+        code: a.code, localizable: a.is_localizable, level: a.level,
+        options: a.type === 'select' || a.type === 'multiselect' ? ((Array.isArray(a.options) ? a.options : []) as AttributeOption[]) : null,
+      }));
     }
+    // Listas: en las reglas se usa la etiqueta (en el idioma) y el código queda en <atributo>_codigo
+    const shown = (a: { options: AttributeOption[] | null }, v: Value, locale: string): Value => {
+      if (!a.options) return v;
+      const one = (x: Value) => {
+        const o = a.options!.find((op) => op.value === String(x));
+        return o ? optionLabel(o, locale) : x;
+      };
+      return Array.isArray(v) ? v.map(one) : v === null || v === undefined ? v : one(v);
+    };
     const inheritable = new Set([...attrById.values()].filter((a) => a.level !== 'sku').map((a) => a.code));
     const base = profile.locale || locales[0];
 
@@ -163,11 +177,15 @@ export function useMapping() {
         for (const v of data ?? []) {
           const vals = targets.get(v.product_id); const a = attrById.get(v.attribute_id);
           if (!vals || !a) continue;
-          if (!a.localizable || v.locale === '') vals[a.code] = v.value as Value;
-          else {
-            vals[`${a.code}@${v.locale}`] = v.value as Value;
-            if (v.locale === base) vals[a.code] = v.value as Value;
-            else if (v.locale === locales[0] && vals[a.code] === undefined) vals[a.code] = v.value as Value;
+          const raw = v.value as Value;
+          if (a.options) vals[`${a.code}_codigo`] = raw;
+          if (!a.localizable || v.locale === '') {
+            vals[a.code] = shown(a, raw, base);
+            if (a.options) locales.forEach((l) => { vals[`${a.code}@${l}`] = shown(a, raw, l); });
+          } else {
+            vals[`${a.code}@${v.locale}`] = shown(a, raw, v.locale);
+            if (v.locale === base) vals[a.code] = shown(a, raw, base);
+            else if (v.locale === locales[0] && vals[a.code] === undefined) vals[a.code] = shown(a, raw, base);
           }
         }
         if (!data || data.length < PAGE) break;
@@ -179,7 +197,7 @@ export function useMapping() {
       const pv = parentId ? targets.get(parentId) : undefined;
       if (!pv) continue;
       for (const [k, v] of Object.entries(pv)) {
-        if (p.values[k] === undefined && inheritable.has(k.split('@')[0])) p.values[k] = v;
+        if (p.values[k] === undefined && inheritable.has(k.split('@')[0].replace(/_codigo$/, ''))) p.values[k] = v;
       }
     }
     return products;

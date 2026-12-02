@@ -71,6 +71,7 @@ function formatDate(v: Value, pattern: string) {
 export const FUNCTIONS: FunctionDoc[] = [
   // Texto
   { name: 'CONCAT', category: 'Texto', signature: 'CONCAT(valor1, valor2, …)', description: 'Une varios valores en un solo texto.', example: 'CONCAT(marca, " ", nombre)', result: 'Lumify Camiseta básica', minArgs: 1, maxArgs: Infinity, fn: (a) => a.map(toText).join('') },
+  { name: 'CONCAT_WS', category: 'Texto', signature: 'CONCAT_WS(separador, valor1, valor2, …)', description: 'Une varios valores con un separador (p. ej. un espacio) y omite los vacíos, para que no queden separadores dobles.', example: 'CONCAT_WS(" ", marca, "", nombre)', result: 'Lumify Camiseta básica', minArgs: 2, maxArgs: Infinity, fn: ([sep, ...a]) => a.map(toText).filter((x) => x.trim() !== '').join(toText(sep)) },
   { name: 'UPPER', category: 'Texto', signature: 'UPPER(texto)', description: 'Convierte a mayúsculas.', example: 'UPPER("azul marino")', result: 'AZUL MARINO', minArgs: 1, maxArgs: 1, fn: ([a]) => toText(a).toUpperCase() },
   { name: 'LOWER', category: 'Texto', signature: 'LOWER(texto)', description: 'Convierte a minúsculas.', example: 'LOWER("XL")', result: 'xl', minArgs: 1, maxArgs: 1, fn: ([a]) => toText(a).toLowerCase() },
   { name: 'CAPITALIZE', category: 'Texto', signature: 'CAPITALIZE(texto)', description: 'Primera letra en mayúscula y el resto en minúscula.', example: 'CAPITALIZE("CAMISETA BÁSICA")', result: 'Camiseta básica', minArgs: 1, maxArgs: 1, fn: ([a]) => { const s = toText(a).toLowerCase(); return s.charAt(0).toUpperCase() + s.slice(1); } },

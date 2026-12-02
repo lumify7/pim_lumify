@@ -20,7 +20,7 @@ const TYPES: { value: TargetType; label: string }[] = [
   { value: 'text', label: 'Texto' }, { value: 'number', label: 'Número' }, { value: 'integer', label: 'Entero' },
   { value: 'boolean', label: 'Sí/No' }, { value: 'url', label: 'URL' }, { value: 'enum', label: 'Lista de valores' }, { value: 'date', label: 'Fecha' },
 ];
-const QUICK_FUNCTIONS = ['CONCAT', 'IF_EMPTY', 'TRUNCATE', 'STRIP_HTML', 'UPPER', 'ROUND', 'FORMAT_PRICE', 'SWITCH', 'JOIN', 'SLUGIFY'];
+const QUICK_FUNCTIONS = ['CONCAT', 'CONCAT_WS', 'IF_EMPTY', 'TRUNCATE', 'STRIP_HTML', 'UPPER', 'ROUND', 'FORMAT_PRICE', 'SWITCH', 'JOIN', 'SLUGIFY'];
 
 export function RulesEditor({
   fields, rules, sourceFields, knownFields, canWrite, onSave,
@@ -102,14 +102,22 @@ export function RulesEditor({
     const cur = draftRules[key]?.formula ?? '';
     const el = formulaRef.current;
     const pos = el ? el.selectionStart : cur.length;
-    const snippet = `${fn.name}()`;
+    // CONCAT_WS ya lleva el espacio como separador
+    const snippet = fn.name === 'CONCAT_WS' ? 'CONCAT_WS(" ", )' : `${fn.name}()`;
     setRule(key, { mode: 'formula', formula: cur.slice(0, pos) + snippet + cur.slice(pos) });
     setTimeout(() => { el?.focus(); el?.setSelectionRange(pos + snippet.length - 1, pos + snippet.length - 1); }, 0);
   }
 
   async function save() {
+    // Nombres de campo sin espacios sobrantes en los extremos (la regla se conserva)
+    const fieldsOut = draftFields.map((f) => ({ ...f, key: f.key.trim() }));
+    const keys = fieldsOut.map((f) => f.key);
+    if (keys.some((k) => !k)) return toast('Falta el nombre de algún campo destino', 'Escribe un nombre para cada campo.', 'error');
+    const dup = keys.find((k, i) => keys.indexOf(k) !== i);
+    if (dup) return toast('Campo destino repetido', `«${dup}» aparece más de una vez.`, 'error');
+    const rulesOut = Object.fromEntries(Object.entries(draftRules).map(([k, r]) => [k.trim(), r]));
     setBusy(true);
-    const err = await onSave(draftFields, draftRules);
+    const err = await onSave(fieldsOut, rulesOut);
     setBusy(false);
     if (err) toast('No se ha podido guardar', err, 'error');
     else toast('Reglas guardadas', problems.length ? `${problems.length} aviso(s) de configuración pendientes.` : 'Configuración sin errores.');
@@ -174,7 +182,7 @@ export function RulesEditor({
                 <div style={{ padding: '4px 14px 16px', background: 'var(--bg-surface)' }}>
                   <div className="modal-grid-2" style={{ gridTemplateColumns: '1.2fr 1fr 110px 110px' }}>
                     <div className="mf-group"><label className="mf-label">Campo destino</label>
-                      <input className="mf-input" value={f.key} disabled={!canWrite} onChange={(e) => setField(i, { key: e.target.value.trim() })} /></div>
+                      <input className="mf-input" value={f.key} disabled={!canWrite} onChange={(e) => setField(i, { key: e.target.value.replace(/^\s+/, '') })} /></div>
                     <div className="mf-group"><label className="mf-label">Tipo</label>
                       <select className="mf-select" value={f.type} disabled={!canWrite} onChange={(e) => setField(i, { type: e.target.value as TargetType })}>
                         {TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}

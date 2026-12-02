@@ -145,12 +145,16 @@ export function applyRule(rule: Rule | undefined, ctx: FormulaContext): { value:
     value = r.value;
   } else if (rule.mode === 'table') {
     const src = rule.source ? ctx[rule.source] ?? null : null;
+    // En listas, la equivalencia vale tanto con la etiqueta como con el código interno
+    const codes = rule.source ? ctx[`${rule.source.split('@')[0]}_codigo`] ?? null : null;
     const map = new Map((rule.table ?? []).map((t) => [t.from.trim().toLowerCase(), t.to]));
-    const one = (v: Value) => {
-      const hit = map.get(toText(v).trim().toLowerCase());
+    const one = (v: Value, code: Value) => {
+      const hit = map.get(toText(v).trim().toLowerCase()) ?? (isEmpty(code) ? undefined : map.get(toText(code).trim().toLowerCase()));
       return hit !== undefined ? hit : rule.unmatched === 'empty' ? null : v;
     };
-    value = Array.isArray(src) ? src.map(one).filter((x) => !isEmpty(x)) : isEmpty(src) ? null : one(src);
+    value = Array.isArray(src)
+      ? src.map((x, i) => one(x, Array.isArray(codes) ? codes[i] : null)).filter((x) => !isEmpty(x))
+      : isEmpty(src) ? null : one(src, Array.isArray(codes) ? null : codes);
   }
   if (isEmpty(value) && rule.fallback) value = rule.fallback;
   return { value };
