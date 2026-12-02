@@ -1,3 +1,5 @@
+import Link from 'next/link';
+
 /** Pantalla de acceso con los orbes y la tarjeta de la maqueta. */
 export function AuthShell({ title, subtitle, children }: { title: string; subtitle: string; children: React.ReactNode }) {
   return (
@@ -8,13 +10,13 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
         <div className="login-orb orb-3" />
       </div>
       <div className="login-card max-w-full">
-        <div className="login-logo">
+        <Link href="/" className="login-logo" style={{ textDecoration: 'none', color: 'inherit' }} aria-label="Lumify PIM, ir a la portada">
           <div className="logo-mark">L</div>
           <div className="logo-text">
             Lumify PIM
             <span>Product Information Management</span>
           </div>
-        </div>
+        </Link>
         <div className="login-title">{title}</div>
         <div className="login-sub">{subtitle}</div>
         {children}

@@ -2,12 +2,14 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { authErrorMessage } from '@/lib/utils';
 
 export function RegisterForm() {
   const router = useRouter();
+  // Plan elegido en la página de precios (pim.lumify.es/precios)
+  const plan = useSearchParams().get('plan')?.slice(0, 50) ?? '';
   const [fullName, setFullName] = useState('');
   const [company, setCompany] = useState('');
   const [email, setEmail] = useState('');
@@ -29,7 +31,7 @@ export function RegisterForm() {
       email: email.trim(),
       password,
       options: {
-        data: { full_name: fullName.trim(), company_name: company.trim() },
+        data: { full_name: fullName.trim(), company_name: company.trim(), ...(plan ? { selected_plan: plan } : {}) },
         emailRedirectTo: `${window.location.origin}/auth/callback?next=/dashboard`,
       },
     });

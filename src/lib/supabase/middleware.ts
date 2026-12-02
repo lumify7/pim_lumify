@@ -2,7 +2,9 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import type { Database } from '@/lib/types/database';
 
-const PUBLIC_PATHS = ['/login', '/registro', '/recuperar', '/auth', '/api/feeds'];
+const PUBLIC_PATHS = ['/login', '/registro', '/recuperar', '/auth', '/api/feeds', '/precios', '/robots.txt', '/sitemap.xml', '/opengraph-image', '/twitter-image', '/icon.svg', '/lumify-logo.png'];
+/** La portada es pública; con sesión iniciada lleva al panel. */
+const isHome = (path: string) => path === '/';
 
 /** Refresca la sesión en cada petición y protege las rutas privadas. */
 export async function updateSession(request: NextRequest) {
@@ -31,7 +33,7 @@ export async function updateSession(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const path = request.nextUrl.pathname;
-  const isPublic = PUBLIC_PATHS.some((p) => path === p || path.startsWith(p + '/'));
+  const isPublic = isHome(path) || PUBLIC_PATHS.some((p) => path === p || path.startsWith(p + '/'));
 
   if (!user && !isPublic) {
     const url = request.nextUrl.clone();

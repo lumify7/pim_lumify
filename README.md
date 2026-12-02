@@ -59,6 +59,7 @@ Las migraciones están en `supabase/migrations/` y se aplican en orden:
 | `…0022_mapping_readiness.sql` | Mapping y readiness: perfiles, resultados y bloqueo opcional de publicación |
 | `…0023_support_tickets.sql` | Centro de ayuda: tickets de soporte y mensajes |
 | `…0027_compliance_override.sql` · `…0028_override_variants.sql` | Publicación forzada sin compliance (permiso `forzar_compliance`, PIM Manager por defecto), con motivo y registro |
+| `…0029_public_plans.sql` | Planes visibles en la web pública de precios (sin datos de Stripe) |
 | `…0026_variants_channels.sql` | Variantes en canales (padre con variantes), feed por variante, mapping, import con sku_padre/familia_codigo, ejes de variante del padre |
 | `…0025_product_variants.sql` | Productos padre y variantes: herencia de valores y familia, creación masiva de variantes, PDP agrupado |
 | `…0024_product_families.sql` | Familias de producto: atributos y obligatorios por familia, regulaciones sectoriales, herencia por categoría, plantillas |
@@ -170,6 +171,13 @@ Solo visible para los usuarios de `platform_admins` (★ en el menú):
 - **Ficha de empresa**: cambiar plan/estado/fechas, suspender o reactivar (con motivo), usuarios, facturas (registrar, marcar pagada, anular) y auditoría.
 - **Planes**: precio, periodicidad, límites, días de prueba, plan por defecto e ID de precio de Stripe.
 - Cualquier cambio en planes, suscripciones y facturas se registra automáticamente.
+
+## Web pública (pim.lumify.es)
+
+- **Portada** (`/`): presentación del producto, funciones, compliance UE, canales, sectores y preguntas frecuentes. Con sesión iniciada, `/` lleva al dashboard.
+- **Precios** (`/precios`): tarjetas generadas a partir de los planes activos (`public_plans()`, sin datos de Stripe). Cada plan enlaza a `/registro?plan=<código>`, que guarda el plan elegido en el usuario (`selected_plan`).
+- **SEO**: título y descripción por página, palabras clave, URL canónica, datos estructurados (SoftwareApplication, FAQPage y Product con precios), `robots.txt`, `sitemap.xml` e imagen para redes (`/opengraph-image`).
+- Estilos en `src/app/(public)/public.css` con los colores y tipografías de www.lumify.es.
 
 ## Despliegue en Vercel
 
