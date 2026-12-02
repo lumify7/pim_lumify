@@ -60,6 +60,7 @@ Las migraciones están en `supabase/migrations/` y se aplican en orden:
 | `…0023_support_tickets.sql` | Centro de ayuda: tickets de soporte y mensajes |
 | `…0027_compliance_override.sql` · `…0028_override_variants.sql` | Publicación forzada sin compliance (permiso `forzar_compliance`, PIM Manager por defecto), con motivo y registro |
 | `…0029_public_plans.sql` | Planes visibles en la web pública de precios (sin datos de Stripe) |
+| `…0030_plans_catalog.sql` | Catálogo de planes: Starter (mensual y anual, Stripe), Growth y Business a medida, límite de assets |
 | `…0026_variants_channels.sql` | Variantes en canales (padre con variantes), feed por variante, mapping, import con sku_padre/familia_codigo, ejes de variante del padre |
 | `…0025_product_variants.sql` | Productos padre y variantes: herencia de valores y familia, creación masiva de variantes, PDP agrupado |
 | `…0024_product_families.sql` | Familias de producto: atributos y obligatorios por familia, regulaciones sectoriales, herencia por categoría, plantillas |
@@ -176,6 +177,8 @@ Solo visible para los usuarios de `platform_admins` (★ en el menú):
 
 - **Portada** (`/`): presentación del producto, funciones, compliance UE, canales, sectores y preguntas frecuentes. Con sesión iniciada, `/` lleva al dashboard.
 - **Precios** (`/precios`): tarjetas generadas a partir de los planes activos (`public_plans()`, sin datos de Stripe). Cada plan enlaza a `/registro?plan=<código>`, que guarda el plan elegido en el usuario (`selected_plan`).
+- **Planes**: solo **Starter** se contrata online (49 €/mes o 490 €/año, sin IVA; 3 usuarios, 2.000 productos, 5.000 assets, 10 GB). **Growth** y **Business** son a medida (`contact_sales`): muestran sus límites y llevan a «Hablar con nosotros». La prueba gratuita (14 días) usa los límites de Starter.
+- **Stripe**: producto «Lumify PIM Starter» con dos precios (`lumify_pim_starter_month`, `lumify_pim_starter_year`, IVA aparte). Los `stripe_price_id` de la tabla `plans` son los del **modo prueba**: al pasar a real hay que crear los precios en la cuenta real y cambiarlos en Panel de plataforma → Planes.
 - **SEO**: título y descripción por página, palabras clave, URL canónica, datos estructurados (SoftwareApplication, FAQPage y Product con precios), `robots.txt`, `sitemap.xml` e imagen para redes (`/opengraph-image`).
 - Estilos en `src/app/(public)/public.css` con los colores y tipografías de www.lumify.es.
 

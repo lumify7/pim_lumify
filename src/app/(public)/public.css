@@ -188,3 +188,6 @@
   .lp-header-cta .lp-btn { min-height: 40px; padding: 0 14px; font-size: 14px; }
   .lp-hero { padding: 56px 0 64px; }
 }
+.lp-plan-save { margin-top: 6px; font-size: 13px; font-weight: 600; color: var(--lp-green); }
+.lp-plan-tag-muted { color: var(--lp-muted); background: var(--lp-surface-2); }
+.lp-plan-price-custom { font-size: 30px !important; }

@@ -1097,6 +1097,7 @@ export type Database = {
       plans: {
         Row: {
           code: string
+          contact_sales: boolean
           created_at: string
           currency: string
           description: string | null
@@ -1105,6 +1106,7 @@ export type Database = {
           interval: Database["public"]["Enums"]["billing_interval"]
           is_active: boolean
           is_default: boolean
+          max_assets: number | null
           max_products: number | null
           max_storage_mb: number | null
           max_users: number | null
@@ -1118,6 +1120,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           code: string
+          contact_sales?: boolean
           created_at?: string
           currency?: string
           description?: string | null
@@ -1126,6 +1129,7 @@ export type Database = {
           interval?: Database["public"]["Enums"]["billing_interval"]
           is_active?: boolean
           is_default?: boolean
+          max_assets?: number | null
           max_products?: number | null
           max_storage_mb?: number | null
           max_users?: number | null
@@ -1138,6 +1142,7 @@ export type Database = {
         }
         Update: {
           code?: string
+          contact_sales?: boolean
           created_at?: string
           currency?: string
           description?: string | null
@@ -1146,6 +1151,7 @@ export type Database = {
           interval?: Database["public"]["Enums"]["billing_interval"]
           is_active?: boolean
           is_default?: boolean
+          max_assets?: number | null
           max_products?: number | null
           max_storage_mb?: number | null
           max_users?: number | null
@@ -2211,14 +2217,6 @@ export type Database = {
       is_platform_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       org_summary: { Args: Record<PropertyKey, never>; Returns: Json }
       platform_overview: { Args: Record<PropertyKey, never>; Returns: Json }
-      public_plans: {
-        Args: Record<PropertyKey, never>
-        Returns: {
-          code: string; name: string; description: string | null; price_cents: number; currency: string; interval: string
-          max_users: number | null; max_products: number | null; max_storage_mb: number | null; trial_days: number
-          features: Json; is_default: boolean
-        }[]
-      }
       product_family: { Args: { p_product: string }; Returns: string }
       product_list: {
         Args: { p_locale?: string }
@@ -2241,6 +2239,25 @@ export type Database = {
           status: Database["public"]["Enums"]["product_status"]
           updated_at: string
           variant_count: number
+        }[]
+      }
+      public_plans: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          code: string
+          contact_sales: boolean
+          currency: string
+          description: string
+          features: Json
+          interval: string
+          is_default: boolean
+          max_assets: number
+          max_products: number
+          max_storage_mb: number
+          max_users: number
+          name: string
+          price_cents: number
+          trial_days: number
         }[]
       }
       publish_products: {

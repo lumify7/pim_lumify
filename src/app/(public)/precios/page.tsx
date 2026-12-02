@@ -19,7 +19,7 @@ export const metadata: Metadata = {
 
 export default async function PricingPage() {
   const plans = await getPublicPlans();
-  const paid = plans.filter((p) => p.price_cents > 0);
+  const paid = plans.filter((p) => p.price_cents > 0 && !p.contact_sales);
   const days = trialDays(plans);
 
   const jsonLd = paid.length
@@ -32,8 +32,9 @@ export default async function PricingPage() {
         url: `${SITE_URL}/precios`,
         offers: paid.map((p) => ({
           '@type': 'Offer',
-          name: p.name,
+          name: `${p.name} ${p.interval === 'year' ? 'anual' : 'mensual'}`,
           price: (p.price_cents / 100).toFixed(2),
+          valueAddedTaxIncluded: false,
           priceCurrency: p.currency,
           url: `${SITE_URL}/registro?plan=${encodeURIComponent(p.code)}`,
           availability: 'https://schema.org/InStock',

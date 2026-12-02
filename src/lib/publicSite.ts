@@ -5,8 +5,8 @@ export const GROUP_URL = 'https://www.lumify.es';
 
 export type PublicPlan = {
   code: string; name: string; description: string | null; price_cents: number; currency: string; interval: string;
-  max_users: number | null; max_products: number | null; max_storage_mb: number | null; trial_days: number;
-  features: unknown; is_default: boolean;
+  max_users: number | null; max_products: number | null; max_assets: number | null; max_storage_mb: number | null; trial_days: number;
+  features: unknown; is_default: boolean; contact_sales: boolean;
 };
 
 /** Planes activos, leídos sin sesión. Se cachean 5 minutos. */
@@ -39,9 +39,12 @@ export function formatPrice(cents: number, currency = 'EUR') {
   }).format(cents / 100);
 }
 
+/** Separa miles también en números de 4 cifras (2.000), que Intl no agrupa en español. */
+export const groupNumber = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+
 export function formatLimit(n: number | null, unit: string, plural: string) {
   if (n == null) return `${plural.charAt(0).toUpperCase()}${plural.slice(1)} ilimitados`;
-  return `${new Intl.NumberFormat('es-ES').format(n)} ${n === 1 ? unit : plural}`;
+  return `${groupNumber(n)} ${n === 1 ? unit : plural}`;
 }
 
 export function formatStorage(mb: number | null) {
