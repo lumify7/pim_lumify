@@ -63,6 +63,7 @@ Las migraciones están en `supabase/migrations/` y se aplican en orden:
 | `…0030_plans_catalog.sql` | Catálogo de planes: Starter (mensual y anual, Stripe), Growth y Business a medida, límite de assets |
 | `…0031_signup_invitation_guard.sql` | El registro público siempre crea una empresa nueva; solo los usuarios creados al invitar (enlace, email o contraseña temporal) se unen a una empresa existente |
 | `…0032_delete_organization.sql` | Eliminar una empresa por completo desde el Panel de plataforma (con confirmación por nombre y auditoría) |
+| `…0033_billing.sql` | Facturación: límites de plan (usuarios, productos, assets, almacenamiento), modo solo lectura, resumen de facturación y sincronización con Stripe |
 | `…0026_variants_channels.sql` | Variantes en canales (padre con variantes), feed por variante, mapping, import con sku_padre/familia_codigo, ejes de variante del padre |
 | `…0025_product_variants.sql` | Productos padre y variantes: herencia de valores y familia, creación masiva de variantes, PDP agrupado |
 | `…0024_product_families.sql` | Familias de producto: atributos y obligatorios por familia, regulaciones sectoriales, herencia por categoría, plantillas |
@@ -185,6 +186,19 @@ Solo visible para los usuarios de `platform_admins` (★ en el menú):
 - **Stripe**: producto «Lumify PIM Starter» con dos precios (`lumify_pim_starter_month`, `lumify_pim_starter_year`, IVA aparte). Los `stripe_price_id` de la tabla `plans` son los del **modo prueba**: al pasar a real hay que crear los precios en la cuenta real y cambiarlos en Panel de plataforma → Planes.
 - **SEO**: título y descripción por página, palabras clave, URL canónica, datos estructurados (SoftwareApplication, FAQPage y Product con precios), `robots.txt`, `sitemap.xml` e imagen para redes (`/opengraph-image`).
 - Estilos en `src/app/(public)/public.css` con los colores y tipografías de www.lumify.es.
+
+## Cobro con Stripe
+
+- **Configuración → Facturación** (`BillingSettings`): plan, estado, uso frente a los límites, contratar (Stripe Checkout), «Gestionar suscripción y facturas» (portal del cliente) y facturas.
+- **Aviso** bajo la cabecera (`BillingBanner`): últimos 7 días de prueba, pago pendiente o solo lectura.
+- **Límites**: trigger `enforce_plan_limits` en productos, assets (número y almacenamiento) e invitaciones (usuarios + invitaciones pendientes).
+- **Solo lectura**: `private.org_read_only` (prueba vencida sin suscripción, o suscripción cancelada/impagada). `has_permission(..., 'write')` devuelve falso, así que todas las políticas de escritura lo respetan; leer y exportar sigue funcionando. Pagar sigue permitido (`can_manage_billing`).
+- **Edge Functions**:
+  - `billing` (con JWT): `checkout` y `portal`. Crea el cliente de Stripe de la empresa, el tipo de IVA 21 % (una vez) y la configuración del portal.
+  - `stripe-webhook` (sin JWT, firma de Stripe): `checkout.session.completed`, `customer.subscription.*` e `invoice.*` → `stripe_apply_subscription` y `stripe_upsert_invoice`.
+- **Secretos** (Supabase → Edge Functions → Secrets): `STRIPE_SECRET_KEY` y `STRIPE_WEBHOOK_SECRET`.
+- **Webhook en Stripe**: endpoint `https://jzzhdxlxvhothyorytfd.supabase.co/functions/v1/stripe-webhook` con los eventos `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.finalized`, `invoice.paid`, `invoice.payment_failed`, `invoice.voided`, `invoice.marked_uncollectible`, `invoice.updated`.
+- **IVA**: tipo fijo del 21 % (precios sin IVA). Para clientes de otros países de la UE con NIF-IVA (inversión del sujeto pasivo) habría que pasar a Stripe Tax.
 
 ## Despliegue en Vercel
 

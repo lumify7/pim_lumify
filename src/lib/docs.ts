@@ -201,6 +201,16 @@ export const DOCS: DocArticle[] = [
       { heading: 'Mi perfil', paragraphs: ['Desde tu nombre (abajo a la izquierda) cambias tu nombre y contraseña.'] },
     ],
   },
+  {
+    slug: 'facturacion', title: 'Planes y facturación', icon: '💳', summary: 'Prueba gratuita, contratar un plan, límites y facturas.', href: '/configuracion#facturacion',
+    sections: [
+      { heading: 'Prueba gratuita', paragraphs: ['Al crear la cuenta tienes un periodo de prueba con todas las funciones y los límites del plan Starter, sin tarjeta. En los últimos 7 días verás un aviso arriba con los días que quedan.'] },
+      { heading: 'Contratar un plan', steps: ['Ve a Configuración → Facturación.', 'Elige mensual o anual y pulsa «Contratar».', 'Paga en la página segura de Stripe (precios sin IVA; el 21 % se suma en la factura). Puedes indicar el CIF de tu empresa.', 'Al volver, el plan se activa en unos segundos.'], tips: ['Solo puede contratar o cambiar el plan quien tiene permiso de edición en Configuración.', 'Growth y Business se contratan hablando con nosotros: tienen arquitectura adaptada a grandes catálogos.'] },
+      { heading: 'Gestionar la suscripción', paragraphs: ['«Gestionar suscripción y facturas» abre el portal de Stripe: cambiar la tarjeta, pasar de mensual a anual, descargar facturas o cancelar. Si cancelas, el plan sigue activo hasta el final del periodo pagado.'] },
+      { heading: 'Límites del plan', paragraphs: ['Cada plan limita usuarios (incluidas las invitaciones pendientes), productos, assets del DAM y almacenamiento. En Facturación ves el uso de cada uno; al llegar al límite no se pueden crear más hasta mejorar el plan o liberar espacio.'] },
+      { heading: 'Solo lectura', paragraphs: ['Si termina la prueba sin contratar, o la suscripción se cancela o queda impagada, la cuenta pasa a solo lectura: puedes ver y exportar todos tus datos, pero no editarlos. Al contratar un plan se recupera la edición al momento.'] },
+    ],
+  },
 ];
 
 export function findDoc(slug: string) {

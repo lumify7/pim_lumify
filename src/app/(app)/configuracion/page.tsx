@@ -5,6 +5,8 @@ import { ModulePageHeader } from '@/components/layout/ModulePageHeader';
 import { AccessBlocked } from '@/components/layout/AccessBlocked';
 import { LocalesSettings } from '@/components/settings/LocalesSettings';
 import { CompanySettings } from '@/components/settings/CompanySettings';
+import { BillingSettings } from '@/components/settings/BillingSettings';
+import { Suspense } from 'react';
 
 export const metadata: Metadata = { title: 'Configuración' };
 
@@ -23,6 +25,7 @@ export default async function SettingsPage() {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))', gap: 20, alignItems: 'start' }}>
         <CompanySettings canWrite={write} />
         <LocalesSettings canWrite={write} />
+        <Suspense><BillingSettings /></Suspense>
       </div>
     </div>
   );

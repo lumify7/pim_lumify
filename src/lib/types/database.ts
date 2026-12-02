@@ -2071,6 +2071,14 @@ export type Database = {
         Args: { p_body: string; p_ticket: string }
         Returns: undefined
       }
+      admin_delete_organization: {
+        Args: { p_confirm: string; p_org: string }
+        Returns: undefined
+      }
+      admin_prepare_org_deletion: {
+        Args: { p_confirm: string; p_org: string }
+        Returns: Json
+      }
       admin_set_org_status: {
         Args: {
           p_org: string
@@ -2105,6 +2113,8 @@ export type Database = {
           products: number
         }[]
       }
+      billing_context: { Args: Record<PropertyKey, never>; Returns: Json }
+      billing_overview: { Args: Record<PropertyKey, never>; Returns: Json }
       can_manage_user: { Args: { p_user: string }; Returns: Json }
       can_sync_channel: { Args: { p_channel: string }; Returns: boolean }
       category_product_counts: {
@@ -2293,6 +2303,40 @@ export type Database = {
         Returns: string
       }
       stop_supervision: { Args: Record<PropertyKey, never>; Returns: undefined }
+      stripe_apply_subscription: {
+        Args: {
+          p_cancel_at_period_end: boolean
+          p_customer: string
+          p_org: string
+          p_period_end: string
+          p_period_start: string
+          p_price: string
+          p_status: string
+          p_subscription: string
+        }
+        Returns: string
+      }
+      stripe_set_customer: {
+        Args: { p_customer: string; p_org: string }
+        Returns: undefined
+      }
+      stripe_upsert_invoice: {
+        Args: {
+          p_amount: number
+          p_currency: string
+          p_customer: string
+          p_due: string
+          p_hosted: string
+          p_invoice: string
+          p_issued: string
+          p_number: string
+          p_paid: string
+          p_pdf: string
+          p_status: string
+          p_subscription: string
+        }
+        Returns: undefined
+      }
       support_stats: { Args: Record<PropertyKey, never>; Returns: Json }
       touch_last_access: {
         Args: Record<PropertyKey, never>
