@@ -108,6 +108,11 @@ export const DOCS: DocArticle[] = [
     slug: 'productos', title: 'Productos, completitud y compliance', icon: '◉', summary: 'Fichas, idiomas, estados y requisitos legales.', href: '/productos',
     sections: [
       { heading: 'Estados', paragraphs: ['Borrador → Incompleto → Publicado. Solo se publica si cumple compliance; si deja de cumplir, pasa a Incompleto y se despublica de los canales.'] },
+      { heading: 'Forzar la publicación', paragraphs: [
+        'Un usuario con el permiso «Forzar la publicación sin cumplir compliance» (PIM Manager por defecto) puede publicar un producto que no cumple: ficha → pestaña Compliance → ⚡ Forzar publicación, indicando el motivo.',
+        'Queda registrado quién lo forzó, cuándo y por qué (también en el Timeline). Mientras siga forzado no se despublica automáticamente y se envía a los canales; en las variantes, cada una se fuerza por separado.',
+        'Con «Quitar forzado» vuelven a aplicarse los requisitos: si no cumple, pasa a Incompleto y se despublica.',
+      ] },
       { heading: 'Buscar muchos SKUs', tips: ['Pega una lista de SKUs separados por comas o saltos de línea en el buscador de PDP: se convierten en chips.'] },
       { heading: 'Idiomas', paragraphs: ['Usa el selector de idioma de la ficha para traducir los atributos traducibles. Los idiomas se configuran en Configuración.'] },
     ],
@@ -179,7 +184,7 @@ export const DOCS: DocArticle[] = [
     slug: 'usuarios', title: 'Usuarios, roles y permisos', icon: '◑', summary: 'Invita a tu equipo y controla el acceso.', href: '/usuarios',
     sections: [
       { heading: 'Invitar', tips: ['Copiar enlace: lo envías tú.', 'Por email: desde Supabase (límite de envíos sin SMTP propio).', 'Contraseña temporal: sin enlaces; se cambia en el primer acceso.'] },
-      { heading: 'Roles', paragraphs: ['Los roles de sistema no se editan, pero se pueden duplicar. En un rol personalizado eliges para cada módulo: sin acceso, lectura o escritura. Siempre debe quedar un usuario activo con permiso de gestión de usuarios.'] },
+      { heading: 'Roles', paragraphs: ['Los roles de sistema no se editan, pero se pueden duplicar. En un rol personalizado eliges para cada módulo: sin acceso, lectura o escritura, y permisos especiales como forzar la publicación sin compliance. Siempre debe quedar un usuario activo con permiso de gestión de usuarios.'] },
     ],
   },
   {

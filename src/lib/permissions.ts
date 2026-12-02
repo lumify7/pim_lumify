@@ -1,7 +1,8 @@
 import type { ModuleId } from '@/lib/modules';
 
 export type AccessLevel = 'none' | 'read' | 'write';
-export type Permissions = Partial<Record<ModuleId, AccessLevel>>;
+/** Permisos por módulo y capacidades especiales (p. ej. forzar la publicación sin compliance). */
+export type Permissions = Partial<Record<ModuleId, AccessLevel>> & { forzar_compliance?: AccessLevel };
 
 /** El dashboard es siempre accesible para cualquier miembro. */
 const OPEN_MODULES: ModuleId[] = ['dashboard'];
@@ -18,4 +19,9 @@ export function canRead(perms: Permissions, module: ModuleId, isPlatformAdmin = 
 
 export function canWrite(perms: Permissions, module: ModuleId, isPlatformAdmin = false) {
   return accessLevel(perms, module, isPlatformAdmin) === 'write';
+}
+
+/** ¿Puede publicar productos aunque no cumplan compliance? (PIM Manager por defecto) */
+export function canForceCompliance(perms: Permissions, isPlatformAdmin = false) {
+  return isPlatformAdmin || perms.forzar_compliance === 'write';
 }

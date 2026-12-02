@@ -13,6 +13,7 @@ import { uploadAssets, type UploadResult } from '@/lib/damUpload';
 export type EditorProduct = {
   id: string; sku: string; name: string; status: ProductStatus; category_id: string | null; family_id: string | null;
   kind: ProductKind; parent_id: string | null;
+  compliance_override: boolean; override_reason: string | null; override_at: string | null; override_by_name: string | null;
   completeness_score: number; quality_score: number;
 };
 export type ProductKind = 'simple' | 'parent' | 'variant';
@@ -65,7 +66,7 @@ export function useProductEditor(productId: string | null) {
     if (!productId) return;
     setLoading(true);
     const [p, attrs, grps, vals, comp, regs, hist, ast, team, cats, fams, links, kids, cands] = await Promise.all([
-      supabase.from('products').select('id, sku, name, status, category_id, family_id, kind, parent_id, completeness_score, quality_score').eq('id', productId).single(),
+      supabase.from('products').select('id, sku, name, status, category_id, family_id, kind, parent_id, compliance_override, override_reason, override_by, override_at, completeness_score, quality_score').eq('id', productId).single(),
       supabase.from('attributes')
         .select('id, code, name, labels, description, type, level, status, group_id, is_required, is_filterable, is_pdp_visible, is_exportable, is_localizable, all_channels, options, regulation, sort_order')
         .eq('organization_id', orgId).eq('status', 'active').order('sort_order').order('name'),
@@ -93,7 +94,11 @@ export function useProductEditor(productId: string | null) {
       return;
     }
     const prod = p.data!;
-    setProduct({ ...prod, kind: prod.kind as ProductKind, completeness_score: Number(prod.completeness_score) });
+    const { override_by, ...prodRest } = prod;
+    setProduct({
+      ...prodRest, kind: prod.kind as ProductKind, completeness_score: Number(prod.completeness_score),
+      override_by_name: (override_by && names.get(override_by)) || null,
+    });
     let parent: ProductRef | null = null;
     let parentValues: ValueMap = {};
     if (prod.parent_id) {
@@ -191,6 +196,23 @@ export function useProductEditor(productId: string | null) {
     return null;
   }
 
+  /** Publicación forzada (sin cumplir compliance), con motivo. */
+  async function forcePublish(reason: string, publish: boolean): Promise<string | null> {
+    if (!product) return 'Producto no cargado';
+    const { error } = await supabase.rpc('force_publish', { p_product: product.id, p_reason: reason, p_publish: publish });
+    if (error) return friendlyProductError(error);
+    await load();
+    return null;
+  }
+
+  async function removeOverride(): Promise<string | null> {
+    if (!product) return 'Producto no cargado';
+    const { error } = await supabase.rpc('remove_compliance_override', { p_product: product.id });
+    if (error) return friendlyProductError(error);
+    await load();
+    return null;
+  }
+
   async function setStatus(status: ProductStatus) {
     if (!product) return 'Producto no cargado';
     const { error } = await supabase.from('products').update({ status }).eq('id', product.id);
@@ -246,7 +268,7 @@ export function useProductEditor(productId: string | null) {
   }
 
   return {
-    product, attributes, groups, values, compliance, regulations, history, assets, familyCtx, variantCtx, createVariants, unlinkVariant,
+    product, attributes, groups, values, compliance, regulations, history, assets, familyCtx, variantCtx, createVariants, unlinkVariant, forcePublish, removeOverride,
     loading, error, reload: load, save, setStatus,
     setMainAsset, unlinkAsset, linkAssets, searchAssets, uploadToProduct,
   };

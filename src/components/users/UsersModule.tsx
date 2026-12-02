@@ -195,6 +195,7 @@ export function UsersModule({ canWrite }: { canWrite: boolean }) {
                   <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
                     {MODULES.filter((m) => r.permissions[m.id] === 'write').map((m) => <span key={m.id} className="tag tag-green" style={{ fontSize: 9 }}>{m.label}</span>)}
                     {MODULES.filter((m) => r.permissions[m.id] === 'read').map((m) => <span key={m.id} className="tag tag-gray" style={{ fontSize: 9 }}>{m.label}</span>)}
+                    {r.permissions.forzar_compliance === 'write' && <span className="tag tag-amber" style={{ fontSize: 9 }}>⚡ Forzar publicación</span>}
                   </div>
                   <div style={{ display: 'flex', gap: 6, marginTop: 'auto' }}>
                     <button className="mini-btn" onClick={() => setEditingRole({ role: r })}>{r.is_system || !canWrite ? 'Ver permisos' : '✎ Editar'}</button>

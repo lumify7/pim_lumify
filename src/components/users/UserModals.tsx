@@ -242,6 +242,14 @@ export function RoleFormModal({
           );
         })}
       </div>
+      <div className="modal-section-title">Permisos especiales</div>
+      <label className="mf-checkbox" style={{ alignItems: 'flex-start', width: '100%' }}>
+        <input type="checkbox" disabled={readOnly} checked={perms.forzar_compliance === 'write'} style={{ marginTop: 3 }}
+          onChange={(e) => setPerms((p) => ({ ...p, forzar_compliance: e.target.checked ? 'write' : 'none' }))} />
+        <span>⚡ Forzar la publicación sin cumplir compliance
+          <div className="mf-hint">Permite publicar un producto con requisitos legales pendientes indicando un motivo, que queda registrado. Por defecto solo lo tiene PIM Manager.</div>
+        </span>
+      </label>
       <div className="mf-hint" style={{ marginTop: 8 }}>
         «Escritura» en Usuarios permite invitar, cambiar roles y crear roles. Siempre debe quedar al menos un usuario activo con ese permiso.
       </div>

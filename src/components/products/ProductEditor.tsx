@@ -9,6 +9,8 @@ import { ProductAssetsTab } from '@/components/products/ProductAssetsTab';
 import { ProductChannelsTab } from '@/components/products/ProductChannelsTab';
 import { ProductWorkflowsTab } from '@/components/products/ProductWorkflowsTab';
 import { ProductVariantsTab } from '@/components/products/ProductVariantsTab';
+import { Modal } from '@/components/ui/Modal';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { orgLocales } from '@/lib/locales';
@@ -42,7 +44,7 @@ export function ProductEditor({
   const perms = usePermissions();
   const {
     product, attributes: allAttributes, groups, values, compliance, regulations: allRegulations, history, assets, familyCtx,
-    variantCtx, createVariants, unlinkVariant,
+    variantCtx, createVariants, unlinkVariant, forcePublish, removeOverride,
     loading, error, save, setStatus,
     setMainAsset, unlinkAsset, linkAssets, searchAssets, uploadToProduct,
   } =
@@ -59,6 +61,12 @@ export function ProductEditor({
   // Texto tal cual lo escribe el usuario (sin recortar) para que los espacios no se pierdan
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  // Publicación forzada (sin cumplir compliance)
+  const [forceOpen, setForceOpen] = useState(false);
+  const [forceReason, setForceReason] = useState('');
+  const [forceNow, setForceNow] = useState(true);
+  const [forceError, setForceError] = useState<string | null>(null);
+  const [unforceOpen, setUnforceOpen] = useState(false);
 
   useEffect(() => {
     if (product) setBase({ sku: product.sku, name: product.name, category_id: product.category_id, family_id: product.family_id, kind: product.kind, parent_id: product.parent_id });
@@ -346,7 +354,7 @@ export function ProductEditor({
                 <div style={{ display: 'flex', gap: 6 }}>
                   {PRODUCT_STATUSES.map((s) => {
                     const active = product.status === s.value;
-                    const blocked = s.value === 'published' && !active && compliance?.is_publishable === false;
+                    const blocked = s.value === 'published' && !active && compliance?.is_publishable === false && !product.compliance_override;
                     return (
                       <button key={s.value} className="pdp-status-btn" disabled={!canWrite || dirty || blocked}
                         title={blocked ? 'No cumple compliance: revisa la pestaña Compliance' : dirty ? 'Guarda los cambios antes de cambiar el estado' : undefined}
@@ -493,9 +501,32 @@ export function ProductEditor({
                   <button className="btn-primary" style={{ fontSize: 12 }} onClick={() => handleStatus('published')}>✓ Publicar ahora</button>
                 )}
               </div>
+              {product.compliance_override && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', borderRadius: 8, marginBottom: 14,
+                  background: 'rgba(245,158,11,0.1)', border: '1px solid rgba(245,158,11,0.35)', fontSize: 13 }}>
+                  <span style={{ flex: 1 }}>
+                    ⚡ <strong>Publicación forzada</strong>{product.override_by_name ? ` por ${product.override_by_name}` : ''}
+                    {product.override_at ? ` · ${new Date(product.override_at).toLocaleString('es-ES')}` : ''}
+                    {product.override_reason && <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>Motivo: {product.override_reason}</div>}
+                    <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
+                      {compliance?.is_publishable ? 'Ya cumple compliance: puedes quitar el forzado.' : 'Se publica aunque no cumpla. No se despublicará automáticamente mientras siga forzado.'}
+                    </div>
+                  </span>
+                  {perms.canForceCompliance && <button className="btn-secondary" style={{ fontSize: 12 }} onClick={() => setUnforceOpen(true)}>Quitar forzado</button>}
+                </div>
+              )}
+              {!product.compliance_override && compliance?.is_publishable === false && perms.canForceCompliance && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
+                  <span className="activity-time" style={{ flex: 1 }}>Como PIM Manager puedes publicarlo igualmente, indicando el motivo. Quedará registrado.</span>
+                  <button className="btn-secondary" style={{ fontSize: 12, borderColor: 'rgba(245,158,11,0.5)', color: '#f59e0b' }} disabled={dirty}
+                    title={dirty ? 'Guarda antes los cambios' : undefined}
+                    onClick={() => { setForceReason(''); setForceNow(true); setForceError(null); setForceOpen(true); }}>⚡ Forzar publicación</button>
+                </div>
+              )}
               {errors.length > 0 && (
                 <div className="compliance-block-publish" style={{ marginBottom: 14, marginTop: 0 }}>
-                  🔒 Este producto tiene {errors.length} requisito{errors.length !== 1 ? 's' : ''} bloqueante{errors.length !== 1 ? 's' : ''}. No se podrá publicar hasta resolverlo{errors.length !== 1 ? 's' : ''}.
+                  🔒 Este producto tiene {errors.length} requisito{errors.length !== 1 ? 's' : ''} bloqueante{errors.length !== 1 ? 's' : ''}.{' '}
+                  {product.compliance_override ? 'Está publicado por forzado.' : `No se podrá publicar hasta resolverlo${errors.length !== 1 ? 's' : ''}${perms.canForceCompliance ? ' (o forzando la publicación)' : ''}.`}
                 </div>
               )}
               {regulations.map((reg) => {
@@ -546,7 +577,7 @@ export function ProductEditor({
                 <div className="pdp-timeline-dot" />
                 <div style={{ flex: 1 }}>
                   <div style={{ fontSize: 13 }}>
-                    <strong>{h.user_name ?? 'Sistema'}</strong> → <em>{h.field}</em>
+                    <strong>{h.user_name ?? 'Sistema'}</strong> → <em>{h.field === 'publicacion_forzada' ? '⚡ publicación forzada' : h.field}</em>
                     {h.locale && <span style={{ fontSize: 10, marginLeft: 6 }} className="pf-loc-badge">{h.locale}</span>}
                   </div>
                   {h.field !== 'creado' && (
@@ -572,6 +603,55 @@ export function ProductEditor({
           </div>
         )}
       </div>
+
+      <Modal open={forceOpen} onClose={() => !saving && setForceOpen(false)} width={560} title="Forzar publicación"
+        subtitle={product ? `${product.sku} · no cumple ${errors.length} requisito(s) de compliance` : ''}
+        footer={
+          <>
+            {forceError && <span className="mf-error" style={{ marginRight: 'auto' }}>{forceError}</span>}
+            <button className="btn-secondary" onClick={() => setForceOpen(false)} disabled={saving}>Cancelar</button>
+            <button className="btn-primary" disabled={saving} onClick={async () => {
+              if (forceReason.trim().length < 10) return setForceError('Explica el motivo (mínimo 10 caracteres).');
+              setSaving(true);
+              const err = await forcePublish(forceReason.trim(), forceNow);
+              setSaving(false);
+              if (err) return setForceError(err);
+              setForceOpen(false);
+              toast('Publicación forzada', forceNow ? `${product?.sku} publicado sin cumplir compliance.` : 'Ya se puede publicar y enviar a los canales.');
+              onChanged();
+            }}>{saving ? 'Guardando…' : '⚡ Forzar'}</button>
+          </>
+        }>
+        <div style={{ fontSize: 13, marginBottom: 12, lineHeight: 1.5 }}>
+          El producto se podrá publicar y enviar a los canales aunque tenga requisitos legales sin cumplir. Tú eres responsable de esta decisión:
+          quedará registrado quién lo forzó, cuándo y por qué.
+        </div>
+        {errors.length > 0 && (
+          <ul style={{ fontSize: 12, color: 'var(--text-secondary)', margin: '0 0 12px 18px' }}>
+            {errors.slice(0, 6).map((e, i) => <li key={i}>{e.regulation_name}: {e.message}</li>)}
+            {errors.length > 6 && <li>…y {errors.length - 6} más</li>}
+          </ul>
+        )}
+        <div className="mf-group"><label className="mf-label" htmlFor="force-reason">Motivo *</label>
+          <textarea className="mf-textarea" id="force-reason" autoFocus value={forceReason} onChange={(e) => setForceReason(e.target.value)}
+            placeholder="Ej: Lanzamiento aprobado por dirección; el proveedor envía la lista INCI esta semana." /></div>
+        <label className="mf-checkbox" style={{ marginTop: 10, width: 'fit-content' }}>
+          <input type="checkbox" checked={forceNow} onChange={(e) => setForceNow(e.target.checked)} /> Cambiar el estado a «Publicado» ahora
+        </label>
+      </Modal>
+
+      <ConfirmDialog open={unforceOpen} title="Quitar la publicación forzada" confirmLabel="Quitar forzado"
+        message={compliance?.is_publishable
+          ? 'El producto ya cumple compliance: seguirá publicado.'
+          : 'Como no cumple compliance, pasará a «Incompleto» y se despublicará de los canales.'}
+        onCancel={() => setUnforceOpen(false)}
+        onConfirm={async () => {
+          const err = await removeOverride();
+          setUnforceOpen(false);
+          if (err) return toast('No se ha podido quitar', err, 'error');
+          toast('Forzado quitado', 'Vuelven a aplicarse los requisitos de compliance.');
+          onChanged();
+        }} />
     </div>
   );
 }

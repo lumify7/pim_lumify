@@ -1486,6 +1486,7 @@ export type Database = {
         Row: {
           category_id: string | null
           completeness_score: number
+          compliance_override: boolean
           created_at: string
           created_by: string | null
           family_id: string | null
@@ -1493,6 +1494,9 @@ export type Database = {
           kind: string
           name: string
           organization_id: string
+          override_at: string | null
+          override_by: string | null
+          override_reason: string | null
           parent_id: string | null
           quality_score: number
           sku: string
@@ -1504,6 +1508,7 @@ export type Database = {
         Insert: {
           category_id?: string | null
           completeness_score?: number
+          compliance_override?: boolean
           created_at?: string
           created_by?: string | null
           family_id?: string | null
@@ -1511,6 +1516,9 @@ export type Database = {
           kind?: string
           name: string
           organization_id: string
+          override_at?: string | null
+          override_by?: string | null
+          override_reason?: string | null
           parent_id?: string | null
           quality_score?: number
           sku: string
@@ -1521,6 +1529,7 @@ export type Database = {
         Update: {
           category_id?: string | null
           completeness_score?: number
+          compliance_override?: boolean
           created_at?: string
           created_by?: string | null
           family_id?: string | null
@@ -1528,6 +1537,9 @@ export type Database = {
           kind?: string
           name?: string
           organization_id?: string
+          override_at?: string | null
+          override_by?: string | null
+          override_reason?: string | null
           parent_id?: string | null
           quality_score?: number
           sku?: string
@@ -2175,6 +2187,10 @@ export type Database = {
           products: number
         }[]
       }
+      force_publish: {
+        Args: { p_product: string; p_publish?: boolean; p_reason: string }
+        Returns: undefined
+      }
       import_assets: { Args: { p_mode?: string; p_rows: Json }; Returns: Json }
       import_attribute_options: {
         Args: { p_mode?: string; p_rows: Json }
@@ -2222,6 +2238,10 @@ export type Database = {
       publish_products: {
         Args: { p_channel: string; p_products: string[]; p_publish?: boolean }
         Returns: Json
+      }
+      remove_compliance_override: {
+        Args: { p_product: string }
+        Returns: undefined
       }
       rotate_feed_token: { Args: { p_channel: string }; Returns: string }
       set_channel_credentials: {

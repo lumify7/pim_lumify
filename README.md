@@ -58,6 +58,7 @@ Las migraciones están en `supabase/migrations/` y se aplican en orden:
 | `…0021_invited_status_fix.sql` | Estado «invitación pendiente» correcto para invitados por enlace o email |
 | `…0022_mapping_readiness.sql` | Mapping y readiness: perfiles, resultados y bloqueo opcional de publicación |
 | `…0023_support_tickets.sql` | Centro de ayuda: tickets de soporte y mensajes |
+| `…0027_compliance_override.sql` · `…0028_override_variants.sql` | Publicación forzada sin compliance (permiso `forzar_compliance`, PIM Manager por defecto), con motivo y registro |
 | `…0026_variants_channels.sql` | Variantes en canales (padre con variantes), feed por variante, mapping, import con sku_padre/familia_codigo, ejes de variante del padre |
 | `…0025_product_variants.sql` | Productos padre y variantes: herencia de valores y familia, creación masiva de variantes, PDP agrupado |
 | `…0024_product_families.sql` | Familias de producto: atributos y obligatorios por familia, regulaciones sectoriales, herencia por categoría, plantillas |
@@ -103,7 +104,7 @@ Cada cambio en un producto o en sus atributos recalcula:
 
 **Familias de producto** (Atributos → Familias): cada familia define sus atributos, cuáles son obligatorios y sus regulaciones sectoriales. Un producto usa la familia de su ficha o, si no tiene, la de su categoría (o la superior más cercana). La ficha muestra solo los atributos de su familia. Plantillas: General, Textil y moda, Cosmética y perfumería.
 
-Un producto con incidencias bloqueantes no se puede publicar en ningún canal.
+Un producto con incidencias bloqueantes no se puede publicar en ningún canal, salvo que un usuario con el permiso `forzar_compliance` (PIM Manager por defecto) fuerce la publicación indicando un motivo; queda registrado y, mientras siga forzado, no se despublica automáticamente.
 
 ### Correo electrónico
 
