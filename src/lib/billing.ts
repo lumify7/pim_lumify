@@ -45,7 +45,7 @@ export function daysLeft(iso: string | null) {
 /** Llama a la Edge Function «billing» y devuelve la URL de Stripe a la que ir. */
 export async function openBilling(
   supabase: ReturnType<typeof createClient>,
-  body: { action: 'checkout'; plan_code: string } | { action: 'portal' },
+  body: { action: 'checkout'; plan_code: string } | { action: 'portal' } | { action: 'cancel' },
 ): Promise<{ url?: string; error?: string }> {
   const { data, error } = await supabase.functions.invoke('billing', { body: { ...body, return_origin: window.location.origin } });
   if (error) {

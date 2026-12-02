@@ -55,7 +55,7 @@ export function PlansGrid({ plans }: { plans: PublicPlan[] }) {
               <ul className="lp-checks">
                 <Limits p={p} />
                 <li>Todas las funciones del PIM</li>
-                {trial?.trial_days ? <li>{trial.trial_days} días de prueba gratis, sin tarjeta</li> : null}
+                {trial?.trial_days ? <li>{trial.trial_days} días gratis: no se cobra nada hasta que termina</li> : null}
               </ul>
               <Link href={`/registro?plan=${encodeURIComponent(p.code)}`} className="lp-btn lp-btn-primary">
                 {trial?.trial_days ? 'Empezar prueba gratis' : `Contratar ${p.name}`}

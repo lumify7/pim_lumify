@@ -7,7 +7,7 @@ export const revalidate = 300;
 
 const TITLE = 'Precios de Lumify PIM · Planes de software PIM';
 const DESCRIPTION =
-  'Planes y precios de Lumify PIM, el software PIM para centralizar, enriquecer y publicar tu catálogo de producto. Empieza con una prueba gratuita sin tarjeta.';
+  'Planes y precios de Lumify PIM, el software PIM para centralizar, enriquecer y publicar tu catálogo de producto. Empieza con una prueba gratuita: no se cobra nada hasta que termina.';
 
 export const metadata: Metadata = {
   title: { absolute: TITLE },
@@ -53,7 +53,7 @@ export default async function PricingPage() {
           <h1>Un plan para cada tamaño de catálogo</h1>
           <p className="lp-lead">
             {days > 0
-              ? `Empieza con ${days} días de prueba gratis, sin tarjeta y con todas las funciones. Después, elige el plan que necesites.`
+              ? `Empieza con ${days} días de prueba gratis y todas las funciones. No se cobra nada hasta que termina la prueba y puedes cancelar cuando quieras.`
               : 'Elige el plan que necesites y cámbialo cuando tu catálogo crezca.'}
           </p>
           <PlansGrid plans={plans} />

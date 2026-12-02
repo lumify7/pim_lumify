@@ -7,7 +7,7 @@ import { useToast } from '@/hooks/useToast';
 import { BILLING_INVOICE_STATUS, BILLING_STATUS, daysLeft, openBilling, type BillingOverview } from '@/lib/billing';
 import { formatMoney } from '@/lib/admin';
 import { formatBytes } from '@/lib/dam';
-import { formatNumber } from '@/lib/format';
+import { groupNumber as formatNumber } from '@/lib/publicSite';
 import { cn } from '@/lib/utils';
 
 type Plan = {
@@ -18,17 +18,17 @@ type Plan = {
 const BOOK_URL = 'https://www.lumify.es/book';
 const fmtDate = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }) : '—');
 const limitText = (n: number | null, unit: string) => (n == null ? `${unit} ilimitados` : `${formatNumber(n)} ${unit}`);
-const storageText = (mb: number | null) => (mb == null ? 'Almacenamiento ilimitado' : mb >= 1024 ? `${formatNumber(mb / 1024)} GB` : `${mb} MB`);
+const storageText = (mb: number | null) => (mb == null ? 'Almacenamiento ilimitado' : mb >= 1024 ? `${String(Math.round((mb / 1024) * 10) / 10).replace('.', ',')} GB` : `${mb} MB`);
 
 /** Barra de uso frente al límite del plan. */
-function Usage({ label, used, limit, display }: { label: string; used: number; limit: number | null; display?: string }) {
+function Usage({ label, used, limit, display, limitDisplay }: { label: string; used: number; limit: number | null; display?: string; limitDisplay?: string }) {
   const pct = limit ? Math.min(100, Math.round((used / limit) * 100)) : 0;
   const color = pct >= 100 ? 'var(--danger)' : pct >= 80 ? 'var(--warning)' : 'var(--accent)';
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 6 }}>
         <span>{label}</span>
-        <span style={{ color: 'var(--text-secondary)' }}>{display ?? formatNumber(used)}{limit != null ? ` de ${label === 'Almacenamiento' ? storageText(limit) : formatNumber(limit)}` : ' · sin límite'}</span>
+        <span style={{ color: 'var(--text-secondary)' }}>{display ?? formatNumber(used)}{limit != null ? ` de ${limitDisplay ?? formatNumber(limit)}` : ' · sin límite'}</span>
       </div>
       <div style={{ height: 6, borderRadius: 4, background: 'var(--bg-input)', overflow: 'hidden' }}>
         <div style={{ width: `${limit ? Math.max(pct, used ? 2 : 0) : 0}%`, height: '100%', background: color, transition: 'width .3s' }} />
@@ -83,7 +83,7 @@ export function BillingSettings() {
     router.replace('/configuracion#facturacion', { scroll: false });
   }, [params, load, router, toast]);
 
-  async function go(body: { action: 'checkout'; plan_code: string } | { action: 'portal' }, key: string) {
+  async function go(body: { action: 'checkout'; plan_code: string } | { action: 'portal' } | { action: 'cancel' }, key: string) {
     setBusy(key);
     const r = await openBilling(supabase, body);
     if (r.error || !r.url) {
@@ -130,13 +130,35 @@ export function BillingSettings() {
           </div>
           <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 6, lineHeight: 1.6 }}>
             {trialDays != null && !data.read_only && <>Te quedan <strong>{trialDays} día{trialDays === 1 ? '' : 's'}</strong> de prueba (hasta el {fmtDate(data.trial_ends_at)}).</>}
-            {subscribed && data.current_period_end && (data.cancel_at_period_end
-              ? <>Cancelada: seguirá activa hasta el <strong>{fmtDate(data.current_period_end)}</strong>.</>
-              : <>Próxima renovación: <strong>{fmtDate(data.current_period_end)}</strong>.</>)}
+            {subscribed && data.status === 'trialing' && !data.cancel_at_period_end && data.trial_ends_at && (
+              <>Prueba gratuita hasta el <strong>{fmtDate(data.trial_ends_at)}</strong> ({daysLeft(data.trial_ends_at)} días). Ese día se hará el primer cobro{lim?.is_paid ? ` de ${formatMoney(Math.round(lim.price_cents * 1.21), lim.currency)} (IVA incluido)` : ''}.</>
+            )}
+            {subscribed && data.status !== 'trialing' && data.current_period_end && !data.cancel_at_period_end && (
+              <>Próxima renovación: <strong>{fmtDate(data.current_period_end)}</strong>.</>
+            )}
+            {subscribed && data.cancel_at_period_end && (
+              <>Suscripción cancelada: seguirá activa hasta el <strong>{fmtDate(data.status === 'trialing' ? data.trial_ends_at : data.current_period_end)}</strong> y después no se cobrará nada más.</>
+            )}
           </div>
-          {data.can_manage && data.has_customer && (
+          {data.can_manage && subscribed && (
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 14 }}>
+              <button className="btn-secondary" disabled={busy !== null} onClick={() => go({ action: 'portal' }, 'portal')}>
+                {busy === 'portal' ? 'Abriendo…' : '💳 Método de pago, datos fiscales y plan'}
+              </button>
+              {data.cancel_at_period_end ? (
+                <button className="btn-secondary" disabled={busy !== null} onClick={() => go({ action: 'portal' }, 'renew')}>
+                  {busy === 'renew' ? 'Abriendo…' : '↺ Reactivar la suscripción'}
+                </button>
+              ) : (
+                <button className="btn-secondary" style={{ color: 'var(--danger)' }} disabled={busy !== null} onClick={() => go({ action: 'cancel' }, 'cancel')}>
+                  {busy === 'cancel' ? 'Abriendo…' : 'Cancelar suscripción'}
+                </button>
+              )}
+            </div>
+          )}
+          {data.can_manage && !subscribed && data.has_customer && (
             <button className="btn-secondary" style={{ marginTop: 14 }} disabled={busy !== null} onClick={() => go({ action: 'portal' }, 'portal')}>
-              {busy === 'portal' ? 'Abriendo…' : '💳 Gestionar suscripción y facturas'}
+              {busy === 'portal' ? 'Abriendo…' : '💳 Ver facturas y datos de pago'}
             </button>
           )}
           {!data.can_manage && <p className="mf-hint" style={{ marginTop: 12 }}>Solo quien tiene permiso de edición en Configuración puede contratar o cambiar el plan.</p>}
@@ -147,14 +169,14 @@ export function BillingSettings() {
           <Usage label="Productos" used={data.usage.products} limit={lim?.max_products ?? null} />
           <Usage label="Assets" used={data.usage.assets} limit={lim?.max_assets ?? null} />
           <Usage label="Almacenamiento" used={data.usage.storage_bytes} limit={lim?.max_storage_mb != null ? lim.max_storage_mb * 1048576 : null}
-            display={formatBytes(data.usage.storage_bytes)} />
+            display={formatBytes(data.usage.storage_bytes)} limitDisplay={storageText(lim?.max_storage_mb ?? null)} />
         </div>
       </div>
 
-      {data.can_manage && (
+      {data.can_manage && !subscribed && (
         <>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '26px 0 12px', flexWrap: 'wrap' }}>
-            <div style={{ fontWeight: 600 }}>{subscribed ? 'Cambiar de plan' : 'Elige tu plan'}</div>
+            <div style={{ fontWeight: 600 }}>{data.read_only ? 'Elige un plan para volver a editar' : 'Elige tu plan'}</div>
             {intervals.length > 1 && (
               <div style={{ display: 'flex', gap: 4 }}>
                 {(['month', 'year'] as const).map((k) => (

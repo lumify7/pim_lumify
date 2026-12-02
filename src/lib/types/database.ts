@@ -1062,6 +1062,7 @@ export type Database = {
       }
       organizations: {
         Row: {
+          billing_required: boolean
           created_at: string
           id: string
           locales: string[]
@@ -1073,6 +1074,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          billing_required?: boolean
           created_at?: string
           id?: string
           locales?: string[]
@@ -1083,6 +1085,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          billing_required?: boolean
           created_at?: string
           id?: string
           locales?: string[]
@@ -2115,6 +2118,10 @@ export type Database = {
       }
       billing_context: { Args: Record<PropertyKey, never>; Returns: Json }
       billing_overview: { Args: Record<PropertyKey, never>; Returns: Json }
+      billing_setup_required: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       can_manage_user: { Args: { p_user: string }; Returns: Json }
       can_sync_channel: { Args: { p_channel: string }; Returns: boolean }
       category_product_counts: {
@@ -2313,6 +2320,7 @@ export type Database = {
           p_price: string
           p_status: string
           p_subscription: string
+          p_trial_end?: string
         }
         Returns: string
       }

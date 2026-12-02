@@ -26,6 +26,7 @@ async function applySubscription(sub: Stripe.Subscription, org?: string | null) 
     p_period_start: ts(s.current_period_start ?? item?.current_period_start),
     p_period_end: ts(s.current_period_end ?? item?.current_period_end),
     p_cancel_at_period_end: sub.cancel_at_period_end || Boolean(sub.cancel_at),
+    p_trial_end: ts(sub.trial_end),
   });
   if (error) throw new Error(error.message);
 }

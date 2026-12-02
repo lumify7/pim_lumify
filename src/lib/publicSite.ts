@@ -76,6 +76,6 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: '¿Puedo probarlo antes de pagar?',
-    a: 'Sí. Al crear tu cuenta empiezas un periodo de prueba gratuito con todas las funciones, sin introducir tarjeta. Cuando termine, eliges el plan que mejor se adapte a tu catálogo.',
+    a: 'Sí. Al crear tu cuenta empiezas un periodo de prueba gratuito con todas las funciones. Añades la tarjeta al darte de alta, pero no se cobra nada hasta que termina la prueba y puedes cancelar antes en un clic.',
   },
 ];

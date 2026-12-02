@@ -1,4 +1,6 @@
+import { redirect } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
+import { createClient } from '@/lib/supabase/server';
 import { CurrentUserProvider } from '@/components/layout/CurrentUserProvider';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { Topbar } from '@/components/layout/Topbar';
@@ -8,6 +10,9 @@ import { ToastProvider } from '@/components/ui/Toast';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
+  // Alta desde la web sin completar el pago (tarjeta y datos fiscales en Stripe)
+  const { data: setupRequired } = await (await createClient()).rpc('billing_setup_required');
+  if (setupRequired) redirect('/alta');
 
   return (
     <CurrentUserProvider user={user}>

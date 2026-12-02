@@ -5,11 +5,16 @@ import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { authErrorMessage } from '@/lib/utils';
+import { openBilling } from '@/lib/billing';
+import { PlanPicker, usePlansForSignup } from '@/components/auth/PlanPicker';
 
 export function RegisterForm() {
   const router = useRouter();
   // Plan elegido en la página de precios (pim.lumify.es/precios)
-  const plan = useSearchParams().get('plan')?.slice(0, 50) ?? '';
+  const initialPlan = useSearchParams().get('plan')?.slice(0, 50) ?? '';
+  const { plans, trialDays } = usePlansForSignup();
+  const [planCode, setPlanCode] = useState(initialPlan);
+  const plan = plans.some((p) => p.code === planCode) ? planCode : plans[0]?.code ?? '';
   const [fullName, setFullName] = useState('');
   const [company, setCompany] = useState('');
   const [email, setEmail] = useState('');
@@ -35,18 +40,24 @@ export function RegisterForm() {
         emailRedirectTo: `${window.location.origin}/auth/callback?next=/dashboard`,
       },
     });
-    setLoading(false);
     if (error) {
+      setLoading(false);
       setError(authErrorMessage(error.message));
       return;
     }
-    if (data.session) {
-      await supabase.rpc('touch_last_access');
-      router.replace('/dashboard');
-      router.refresh();
-    } else {
+    if (!data.session) {
+      // Con confirmación de email: los datos de pago se completan al entrar por primera vez
+      setLoading(false);
       setSent(true);
+      return;
     }
+    await supabase.rpc('touch_last_access');
+    // Paso 2: datos de facturación y tarjeta en la página segura de Stripe
+    const r = await openBilling(supabase, { action: 'checkout', plan_code: plan });
+    if (r.url) return window.location.assign(r.url);
+    // Si Stripe no responde, la cuenta ya existe: se completa en /alta
+    router.replace('/alta');
+    router.refresh();
   }
 
   if (sent) {
@@ -56,7 +67,7 @@ export function RegisterForm() {
           <div className="hint-dot" />
           <div>
             Te hemos enviado un correo a <strong style={{ color: 'var(--text-primary)' }}>{email}</strong>.
-            Ábrelo y confirma tu cuenta para acceder a tu espacio.
+            Ábrelo y confirma tu cuenta. Al entrar por primera vez completarás los datos de facturación y empezará tu prueba gratuita.
           </div>
         </div>
         <div className="login-links"><Link href="/login">← Volver a iniciar sesión</Link></div>
@@ -66,6 +77,9 @@ export function RegisterForm() {
 
   return (
     <form onSubmit={onSubmit} noValidate>
+      <div style={{ display: 'flex', gap: 8, fontSize: 12, color: 'var(--text-muted)', marginBottom: 14 }}>
+        <span style={{ color: 'var(--accent)', fontWeight: 600 }}>1. Tu cuenta</span><span>→</span><span>2. Facturación y pago seguro</span>
+      </div>
       <div className="form-group">
         <label className="form-label" htmlFor="reg-name">Nombre y apellidos</label>
         <input className="form-input" id="reg-name" placeholder="Tu nombre" autoComplete="name" required
@@ -87,9 +101,14 @@ export function RegisterForm() {
           value={password} onChange={(e) => setPassword(e.target.value)} />
       </div>
 
-      <button className="btn-login" type="submit" disabled={loading || !fullName || !company || !email || !password}>
-        {loading ? 'Creando cuenta…' : 'Crear cuenta'}
+      <PlanPicker plans={plans} trialDays={trialDays} value={plan} onChange={setPlanCode} />
+
+      <button className="btn-login" type="submit" disabled={loading || !fullName || !company || !email || !password || !plan}>
+        {loading ? 'Creando cuenta…' : trialDays > 0 ? 'Continuar · Datos de facturación →' : 'Continuar al pago →'}
       </button>
+      <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 8, textAlign: 'center', lineHeight: 1.5 }}>
+        En el siguiente paso introduces la razón social, el CIF, la dirección de facturación y la tarjeta en la página segura de Stripe.
+      </div>
       {error && <div className="login-error" role="alert">{error}</div>}
 
       <div className="login-links">

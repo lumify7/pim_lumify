@@ -90,7 +90,7 @@ export default async function HomePage() {
               <Link href="/registro" className="lp-btn lp-btn-primary lp-btn-lg">{trialText}</Link>
               <Link href="/precios" className="lp-btn lp-btn-ghost lp-btn-lg">Ver precios</Link>
             </div>
-            {days > 0 && <p className="lp-hero-note">Sin tarjeta. Todas las funciones durante la prueba.</p>}
+            {days > 0 && <p className="lp-hero-note">Hoy no se cobra nada. Cancela cuando quieras durante la prueba.</p>}
             <div className="lp-badges" aria-label="Sectores">
               <span className="lp-badge">Belleza y cosmética</span>
               <span className="lp-badge">Moda y textil</span>

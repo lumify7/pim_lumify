@@ -2,7 +2,9 @@
 // Quien llama necesita permiso de escritura en Configuración (billing_context lo comprueba).
 //
 // POST { action: 'checkout', plan_code, return_origin }  → { url }  (página de pago de Stripe)
-// POST { action: 'portal', return_origin }               → { url }  (portal: tarjeta, plan, facturas, cancelar)
+//      En el alta incluye la prueba gratuita: se piden tarjeta y datos fiscales y se cobra al terminar.
+// POST { action: 'portal', return_origin }               → { url }  (portal: tarjeta, plan, facturas)
+// POST { action: 'cancel', return_origin }               → { url }  (portal, directamente en «cancelar suscripción»)
 //
 // Secretos: STRIPE_SECRET_KEY. Opcional: SITE_URL (origen permitido además de los conocidos).
 import Stripe from 'npm:stripe@17.7.0';
@@ -30,7 +32,7 @@ function returnOrigin(o: unknown) {
 
 type Context = {
   organization_id: string; organization_name: string; email: string | null; customer_id: string | null;
-  has_active_subscription: boolean; prices: Record<string, string>;
+  subscription_id: string | null; has_active_subscription: boolean; trial_days: number; prices: Record<string, string>;
 };
 
 /** IVA general (21 %, se suma al precio). Se crea una vez en la cuenta de Stripe y se reutiliza. */
@@ -115,15 +117,19 @@ Deno.serve(async (req) => {
       if (saveError) throw new Error(saveError.message);
     }
 
-    const portal = async () => {
+    const portal = async (cancel = false) => {
       const configuration = await portalConfiguration(stripe, Object.values(ctx.prices));
       const session = await stripe.billingPortal.sessions.create({
         customer: customer!, configuration, locale: 'es', return_url: `${origin}/configuracion?facturacion=portal`,
+        ...(cancel && ctx.subscription_id
+          ? { flow_data: { type: 'subscription_cancel' as const, subscription_cancel: { subscription: ctx.subscription_id } } }
+          : {}),
       });
       return json({ url: session.url });
     };
 
     if (body.action === 'portal') return await portal();
+    if (body.action === 'cancel') return await portal(true);
 
     if (body.action === 'checkout') {
       // Con una suscripción en marcha, el cambio de plan se hace en el portal
@@ -136,15 +142,25 @@ Deno.serve(async (req) => {
         customer,
         client_reference_id: ctx.organization_id,
         line_items: [{ price, quantity: 1, tax_rates: [taxRate] }],
-        subscription_data: { metadata: { organization_id: ctx.organization_id } },
+        subscription_data: {
+          metadata: { organization_id: ctx.organization_id },
+          // Alta: prueba gratuita con tarjeta; si no hay método de pago al terminar, se cancela
+          ...(ctx.trial_days > 0
+            ? { trial_period_days: ctx.trial_days, trial_settings: { end_behavior: { missing_payment_method: 'cancel' as const } } }
+            : {}),
+        },
+        payment_method_collection: 'always',
         metadata: { organization_id: ctx.organization_id },
         billing_address_collection: 'required',
         tax_id_collection: { enabled: true },
         customer_update: { address: 'auto', name: 'auto' },
         allow_promotion_codes: true,
         locale: 'es',
-        success_url: `${origin}/configuracion?facturacion=ok`,
-        cancel_url: `${origin}/configuracion?facturacion=cancelado`,
+        success_url: ctx.trial_days > 0 ? `${origin}/dashboard?alta=ok` : `${origin}/configuracion?facturacion=ok`,
+        cancel_url: ctx.trial_days > 0 ? `${origin}/alta?pago=cancelado` : `${origin}/configuracion?facturacion=cancelado`,
+        custom_text: ctx.trial_days > 0
+          ? { submit: { message: `Hoy no se cobra nada. La prueba gratuita dura ${ctx.trial_days} días y puedes cancelar cuando quieras desde Configuración → Facturación.` } }
+          : undefined,
       });
       return json({ url: session.url });
     }

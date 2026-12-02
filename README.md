@@ -64,6 +64,7 @@ Las migraciones están en `supabase/migrations/` y se aplican en orden:
 | `…0031_signup_invitation_guard.sql` | El registro público siempre crea una empresa nueva; solo los usuarios creados al invitar (enlace, email o contraseña temporal) se unen a una empresa existente |
 | `…0032_delete_organization.sql` | Eliminar una empresa por completo desde el Panel de plataforma (con confirmación por nombre y auditoría) |
 | `…0033_billing.sql` | Facturación: límites de plan (usuarios, productos, assets, almacenamiento), modo solo lectura, resumen de facturación y sincronización con Stripe |
+| `…0034_signup_payment.sql` | Alta con datos de pago: las empresas registradas desde la web completan tarjeta y datos fiscales en Stripe (prueba gratuita de 14 días) antes de usar la app |
 | `…0026_variants_channels.sql` | Variantes en canales (padre con variantes), feed por variante, mapping, import con sku_padre/familia_codigo, ejes de variante del padre |
 | `…0025_product_variants.sql` | Productos padre y variantes: herencia de valores y familia, creación masiva de variantes, PDP agrupado |
 | `…0024_product_families.sql` | Familias de producto: atributos y obligatorios por familia, regulaciones sectoriales, herencia por categoría, plantillas |
@@ -189,6 +190,7 @@ Solo visible para los usuarios de `platform_admins` (★ en el menú):
 
 ## Cobro con Stripe
 
+- **Alta con pago**: `/registro` pide la cuenta y el plan (Starter mensual o anual) y lleva a Stripe Checkout con la prueba gratuita (`trial_period_days`): razón social, CIF, dirección y tarjeta; hoy no se cobra nada. Si no se completa, la app redirige a `/alta` («Completa tu alta») hasta tener suscripción (`organizations.billing_required`, `billing_setup_required()`). Las empresas creadas antes o a mano (Lumify Tech) no lo necesitan.
 - **Configuración → Facturación** (`BillingSettings`): plan, estado, uso frente a los límites, contratar (Stripe Checkout), «Gestionar suscripción y facturas» (portal del cliente) y facturas.
 - **Aviso** bajo la cabecera (`BillingBanner`): últimos 7 días de prueba, pago pendiente o solo lectura.
 - **Límites**: trigger `enforce_plan_limits` en productos, assets (número y almacenamiento) e invitaciones (usuarios + invitaciones pendientes).
